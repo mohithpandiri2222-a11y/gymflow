@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Dashboard{% endblock %} — {{ gym.name if gym else 'GymFlow' }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/gymflow.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand-box">
+      <div class="brand-mark">GF</div>
+      <div>
+        <h1>GymFlow</h1>
+        <span>{{ gym.name if gym else 'Gym Management' }}</span>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Operations</div>
+      <a class="nav-link {% if active=='dashboard' %}active{% endif %}" href="{{ url_for('staff.dashboard') }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+        Dashboard
+      </a>
+      <a class="nav-link {% if active=='scanner' %}active{% endif %}" href="{{ url_for('staff.scanner') }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="10" height="10" rx="1"/></svg>
+        QR Scanner
+      </a>
+      <a class="nav-link {% if active=='members' %}active{% endif %}" href="{{ url_for('staff.members') }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        Members
+      </a>
+      <a class="nav-link {% if active=='bookings' %}active{% endif %}" href="{{ url_for('staff.bookings') }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        Bookings
+      </a>
+      <a class="nav-link {% if active=='payments' %}active{% endif %}" href="{{ url_for('staff.payments') }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+        Payments
+      </a>
+      <a class="nav-link {% if active=='plans' %}active{% endif %}" href="{{ url_for('staff.plans') }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+        Plans
+      </a>
+      <a class="nav-link {% if active=='attendance' %}active{% endif %}" href="{{ url_for('staff.attendance') }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        Attendance
+      </a>
+      <a class="nav-link {% if active=='retention' %}active{% endif %}" href="{{ url_for('staff.retention') }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        Inactive & Expiring
+      </a>
+
+      {% if staff and staff.role == 'owner' %}
+      <div class="nav-section-label">Owner Admin</div>
+      <a class="nav-link {% if active=='analytics' %}active{% endif %}" href="{{ url_for('staff.analytics') }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg>
+        Analytics
+      </a>
+      <a class="nav-link {% if active=='booking_config' %}active{% endif %}" href="{{ url_for('staff.booking_config') }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        Trainers & Classes
+      </a>
+      <a class="nav-link {% if active=='staff' %}active{% endif %}" href="{{ url_for('staff.staff_page') }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        Staff Accounts
+      </a>
+      <a class="nav-link {% if active=='settings' %}active{% endif %}" href="{{ url_for('staff.settings') }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        Settings & Logs
+      </a>
+      {% endif %}
+    </nav>
+
+    <div class="sidebar-footer">
+      {% if staff %}
+      <div class="user-chip">
+        <div class="user-avatar">{{ staff.full_name[:1].upper() }}</div>
+        <div class="user-meta">
+          <strong>{{ staff.full_name }}</strong>
+          <small>{{ staff.role }}</small>
+        </div>
+      </div>
+      {% endif %}
+      <div style="display:flex; gap:8px;">
+        <a href="{{ url_for('public.book') }}" class="btn btn-sm" style="flex:1; background:#1E293B; color:#CBD5E1;">Public Site</a>
+        <a href="{{ url_for('staff.logout') }}" class="btn btn-sm" style="flex:1; background:#1E293B; color:#FCA5A5;">Log out</a>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main-area">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+      <div class="flash-stack">
+        {% for cat, msg in messages %}
+          <div class="flash flash-{{ cat }}">{{ msg }}</div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+
+<nav class="mobile-bar">
+  <a href="{{ url_for('staff.dashboard') }}" class="{% if active=='dashboard' %}active{% endif %}">Home</a>
+  <a href="{{ url_for('staff.scanner') }}" class="{% if active=='scanner' %}active{% endif %}">Scan</a>
+  <a href="{{ url_for('staff.members') }}" class="{% if active=='members' %}active{% endif %}">Members</a>
+  <a href="{{ url_for('staff.bookings') }}" class="{% if active=='bookings' %}active{% endif %}">Bookings</a>
+  <a href="{{ url_for('staff.payments') }}" class="{% if active=='payments' %}active{% endif %}">Payments</a>
+</nav>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,105 @@
+{% extends "base_public.html" %}
+{% block title %}My Membership{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Hi, {{ member.full_name }}</h1>
+    <p class="page-subtitle">Member ID: <strong>{{ member.member_code }}</strong> · {{ member.phone }}</p>
+  </div>
+  <div class="actions-row">
+    <a href="{{ url_for('public.book') }}" class="btn btn-primary">Book a Session</a>
+    <a href="{{ url_for('public.member_logout') }}" class="btn btn-outline">Sign Out</a>
+  </div>
+</div>
+
+<div class="grid-2 mb-20">
+  <div class="card">
+    <h2 class="card-title">Membership Status</h2>
+    <div style="margin-bottom:14px;">
+      <span class="badge badge-{{ member.membership_status }}" style="font-size:13px; padding:6px 14px;">{{ member.membership_label }}</span>
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; font-size:14px;">
+      <div><small style="color:var(--muted); display:block;">Current Plan</small><strong>{{ member.plan_name or 'No Active Plan' }}</strong></div>
+      <div><small style="color:var(--muted); display:block;">Days Remaining</small><strong>{{ member.days_remaining if member.membership_status != 'none' else 0 }}</strong></div>
+      <div><small style="color:var(--muted); display:block;">Start Date</small><strong>{{ member.start_date or '—' }}</strong></div>
+      <div><small style="color:var(--muted); display:block;">Expiry Date</small><strong>{{ member.expiry_date or '—' }}</strong></div>
+    </div>
+    {% if not member.is_allowed %}
+    <div class="flash flash-error mt-16">
+      Please visit the gym reception to pay and activate or renew your membership.
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="pass-card">
+    <div style="font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:#94A3B8;">{{ gym.name }} Membership Pass</div>
+    <h3 style="font-size:20px; font-weight:800; margin-top:4px;">{{ member.full_name }}</h3>
+    <div style="font-size:13px; color:#F97316; font-weight:700;">{{ member.member_code }} · {{ member.plan_name or 'Pending Activation' }}</div>
+    <div class="pass-qr-frame">
+      <img src="{{ url_for('public.member_qr_svg') }}" alt="Member QR Code">
+    </div>
+    <div style="font-size:11.5px; color:#94A3B8; margin-bottom:12px;">
+      Show this QR at reception to check in. Contains only a secure token — no personal or payment data.
+    </div>
+    {% if pass_info.mode == 'google_wallet' and pass_info.save_url %}
+      <a href="{{ pass_info.save_url }}" target="_blank" rel="noopener" class="btn btn-primary">Save to Google Wallet</a>
+    {% else %}
+      <div style="font-size:11.5px; color:#CBD5E1; background:rgba(255,255,255,.08); padding:8px 12px; border-radius:8px;">
+        Backup QR Pass Active (Google Wallet credentials not yet configured on this server).
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card mb-20">
+  <h2 class="card-title">My Bookings</h2>
+  <div class="table-wrap" style="box-shadow:none; border:none;">
+    <table>
+      <thead><tr><th>Booking ID</th><th>Category</th><th>Details</th><th>Date</th><th>Time</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody>
+      {% for b in member.bookings %}
+      <tr>
+        <td><strong>{{ b.booking_code }}</strong></td>
+        <td>{{ b.category_name }}</td>
+        <td>{{ b.class_title or b.trainer_name or '—' }}</td>
+        <td>{{ b.booking_date }}</td>
+        <td>{{ b.start_time }}–{{ b.end_time }}</td>
+        <td><span class="badge badge-{{ b.status }}">{{ b.status }}</span></td>
+        <td>
+          {% if b.status in ('pending', 'confirmed') and b.booking_date >= today %}
+          <form method="POST" action="{{ url_for('public.member_cancel_booking', booking_id=b.id) }}" onsubmit="return confirm('Cancel booking {{ b.booking_code }}?')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-danger-outline btn-sm">Cancel</button>
+          </form>
+          {% else %}—{% endif %}
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="empty-cell">No bookings yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h2 class="card-title">Recent Attendance</h2>
+  <div class="table-wrap" style="box-shadow:none; border:none;">
+    <table>
+      <thead><tr><th>Date</th><th>Time</th><th>Status at Check-In</th><th>Days Left</th></tr></thead>
+      <tbody>
+      {% for a in member.attendance_history[:10] %}
+      <tr>
+        <td>{{ a.check_in_date }}</td>
+        <td>{{ a.check_in_time }}</td>
+        <td><span class="badge badge-{{ a.validation_status }}">{{ a.validation_status.replace('_', ' ') }}</span></td>
+        <td>{{ a.days_remaining_at_scan }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4" class="empty-cell">No gym visits recorded yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

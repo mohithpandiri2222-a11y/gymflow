@@ -1,0 +1,146 @@
+{% extends "base_public.html" %}
+{% block title %}Book a Session{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Book a Gym Session</h1>
+    <p class="page-subtitle">No account required — book instantly with your name and phone number.</p>
+  </div>
+</div>
+
+<form method="POST" action="{{ url_for('public.book_create') }}" class="card" id="bookingForm">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="start_time" id="selectedStartTime" required>
+  <input type="hidden" name="class_id" id="selectedClassId">
+
+  <div class="form-grid mb-20">
+    <div class="field">
+      <label for="categorySelect">1. Booking Category</label>
+      <select name="category_id" id="categorySelect" required>
+        <option value="">Choose category...</option>
+        {% for cat in categories %}
+        <option value="{{ cat.id }}"
+                data-trainer="{{ cat.requires_trainer }}"
+                data-class="{{ cat.is_class }}"
+                {% if request.args.get('category_id') == cat.id|string %}selected{% endif %}>
+          {{ cat.name }} ({{ cat.slot_duration_mins }}m)
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="field" id="trainerField" style="display:none;">
+      <label for="trainerSelect">2. Trainer</label>
+      <select name="trainer_id" id="trainerSelect">
+        <option value="">Select trainer...</option>
+        {% for t in trainers %}
+        <option value="{{ t.id }}">{{ t.full_name }} — {{ t.specialty }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="bookingDate">Date</label>
+      <input type="date" name="booking_date" id="bookingDate" min="{{ today }}" value="{{ today }}" required>
+    </div>
+  </div>
+
+  <div class="mb-20">
+    <label style="font-size:12px; font-weight:700; color:#334155; display:block; margin-bottom:8px;">Available Time Slots</label>
+    <div id="slotsContainer" class="slot-grid">
+      <div style="color:var(--muted); font-size:13px;">Choose a category and date to see live availability.</div>
+    </div>
+  </div>
+
+  <div class="form-grid mb-20">
+    <div class="field">
+      <label for="customerName">Your Full Name</label>
+      <input type="text" id="customerName" name="customer_name" required value="{{ member.full_name if member else '' }}" placeholder="e.g. Rahul Kumar">
+    </div>
+    <div class="field">
+      <label for="phone">Phone Number</label>
+      <input type="text" id="phone" name="phone" required value="{{ member.phone if member else '' }}" placeholder="+91 98765 43210">
+    </div>
+    <div class="field">
+      <label for="notes">Notes (optional)</label>
+      <input type="text" id="notes" name="notes" placeholder="Fitness goal or question">
+    </div>
+  </div>
+
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+    <small style="color:var(--muted);">Note: Bookings reserve a slot only. Paid memberships are activated at reception after payment confirmation.</small>
+    <button type="submit" class="btn btn-primary btn-lg" id="submitBookingBtn" disabled>Confirm Booking</button>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+  const catSel = document.getElementById('categorySelect');
+  const trainerField = document.getElementById('trainerField');
+  const trainerSel = document.getElementById('trainerSelect');
+  const dateInput = document.getElementById('bookingDate');
+  const slotsBox = document.getElementById('slotsContainer');
+  const startHidden = document.getElementById('selectedStartTime');
+  const classHidden = document.getElementById('selectedClassId');
+  const submitBtn = document.getElementById('submitBookingBtn');
+
+  function updateVisibility() {
+    const opt = catSel.options[catSel.selectedIndex];
+    const needsTrainer = opt && opt.dataset.trainer === '1';
+    trainerField.style.display = needsTrainer ? 'flex' : 'none';
+    if (!needsTrainer) trainerSel.value = '';
+  }
+
+  async function loadSlots() {
+    startHidden.value = '';
+    classHidden.value = '';
+    submitBtn.disabled = true;
+    const catId = catSel.value;
+    const dateVal = dateInput.value;
+    const opt = catSel.options[catSel.selectedIndex];
+    if (!catId || !dateVal) {
+      slotsBox.innerHTML = '<div style="color:var(--muted);font-size:13px;">Choose a category and date to see live availability.</div>';
+      return;
+    }
+    if (opt && opt.dataset.trainer === '1' && !trainerSel.value) {
+      slotsBox.innerHTML = '<div style="color:var(--muted);font-size:13px;">Select a trainer to view open slots.</div>';
+      return;
+    }
+    slotsBox.innerHTML = '<div style="color:var(--muted);font-size:13px;">Checking availability...</div>';
+    const params = new URLSearchParams({ category_id: catId, date: dateVal });
+    if (trainerSel.value) params.set('trainer_id', trainerSel.value);
+    const resp = await fetch(`/api/book/availability?${params.toString()}`);
+    const data = await resp.json();
+    if (!data.slots || data.slots.length === 0) {
+      slotsBox.innerHTML = '<div style="color:var(--danger);font-size:13px;">No available slots for this selection. Please try another date.</div>';
+      return;
+    }
+    slotsBox.innerHTML = '';
+    data.slots.forEach(s => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'slot-pill';
+      btn.innerHTML = `<strong>${s.start_time} – ${s.end_time}</strong>` +
+        (s.class_title ? `<small>${s.class_title}</small>` : '') +
+        `<small>${s.remaining} spot${s.remaining === 1 ? '' : 's'} left</small>`;
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.slot-pill').forEach(el => el.classList.remove('selected'));
+        btn.classList.add('selected');
+        startHidden.value = s.start_time;
+        classHidden.value = s.class_id || '';
+        submitBtn.disabled = false;
+      });
+      slotsBox.appendChild(btn);
+    });
+  }
+
+  catSel.addEventListener('change', () => { updateVisibility(); loadSlots(); });
+  trainerSel.addEventListener('change', loadSlots);
+  dateInput.addEventListener('change', loadSlots);
+  updateVisibility();
+  if (catSel.value) loadSlots();
+})();
+</script>
+{% endblock %}

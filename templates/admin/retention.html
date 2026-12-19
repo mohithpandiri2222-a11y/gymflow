@@ -1,0 +1,80 @@
+{% extends "base_app.html" %}
+{% block title %}Inactive & Expiring Members{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Retention: Inactive &amp; Expiring</h1>
+    <p class="page-subtitle">Actual attendance-based inactivity (never-visited members tracked separately) &amp; expiry follow-ups.</p>
+  </div>
+</div>
+
+<div class="grid-4 mb-20">
+  <div class="kpi-card kpi-warning"><span class="kpi-label">Expiring Soon</span><span class="kpi-value">{{ expiring|length }}</span></div>
+  <div class="kpi-card kpi-danger"><span class="kpi-label">Expired / No Plan</span><span class="kpi-value">{{ expired|length }}</span></div>
+  <div class="kpi-card kpi-warning"><span class="kpi-label">Inactive (3+ Days)</span><span class="kpi-value">{{ inactive_3|length + inactive_7|length + inactive_14|length }}</span></div>
+  <div class="kpi-card kpi-info"><span class="kpi-label">Never Visited</span><span class="kpi-value">{{ never_visited|length }}</span></div>
+</div>
+
+<div class="tabs">
+  <a class="tab-btn {% if tab=='expiring' %}active{% endif %}" href="{{ url_for('staff.retention', tab='expiring') }}">Expiring Soon ({{ expiring|length }})</a>
+  <a class="tab-btn {% if tab=='expired' %}active{% endif %}" href="{{ url_for('staff.retention', tab='expired') }}">Expired ({{ expired|length }})</a>
+  <a class="tab-btn {% if tab=='inactive' %}active{% endif %}" href="{{ url_for('staff.retention', tab='inactive') }}">Inactive 3+/7+/14+ ({{ inactive_3|length + inactive_7|length + inactive_14|length }})</a>
+  <a class="tab-btn {% if tab=='never' %}active{% endif %}" href="{{ url_for('staff.retention', tab='never') }}">Never Visited ({{ never_visited|length }})</a>
+  <a class="tab-btn {% if tab=='logs' %}active{% endif %}" href="{{ url_for('staff.retention', tab='logs') }}">Reminder History ({{ notifications|length }})</a>
+</div>
+
+{% if tab == 'expiring' %}
+  {% set list_data = expiring %}
+{% elif tab == 'expired' %}
+  {% set list_data = expired %}
+{% elif tab == 'inactive' %}
+  {% set list_data = inactive_14 + inactive_7 + inactive_3 %}
+{% elif tab == 'never' %}
+  {% set list_data = never_visited %}
+{% endif %}
+
+{% if tab != 'logs' %}
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Member ID</th><th>Name</th><th>Phone</th><th>Plan</th><th>Expiry</th><th>Days Left</th><th>Last Attendance</th><th>Category</th><th></th></tr></thead>
+    <tbody>
+    {% for m in list_data %}
+    <tr>
+      <td><strong>{{ m.member_code }}</strong></td>
+      <td><a href="{{ url_for('staff.member_profile', member_id=m.id) }}" style="color:var(--brand); font-weight:700;">{{ m.full_name }}</a></td>
+      <td>{{ m.phone }}</td>
+      <td>{{ m.plan_name or '—' }}</td>
+      <td>{{ m.expiry_date or '—' }}</td>
+      <td>{{ m.days_remaining if m.membership_status != 'none' else '—' }}</td>
+      <td>{{ m.last_attendance_date or 'Never' }}{% if m.days_since_visit is not none %} <small style="color:var(--muted);">({{ m.days_since_visit }}d ago)</small>{% endif %}</td>
+      <td><span class="badge badge-{{ m.inactivity_category }}">{{ m.inactivity_category.replace('_',' ') }}</span></td>
+      <td><a href="{{ url_for('staff.member_profile', member_id=m.id) }}" class="btn btn-outline btn-sm">Renew / View</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="9" class="empty-cell">No members in this category right now.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Sent At</th><th>Type</th><th>Member</th><th>Phone</th><th>Status</th><th>Message</th></tr></thead>
+    <tbody>
+    {% for n in notifications %}
+    <tr>
+      <td>{{ n.created_at }}</td>
+      <td>{{ n.notification_type.replace('_',' ') }}</td>
+      <td>{{ n.member_name or '—' }} <small style="color:var(--muted);">{{ n.member_code or '' }}</small></td>
+      <td>{{ n.phone or '—' }}</td>
+      <td><span class="badge badge-{{ n.status }}">{{ n.status }}</span></td>
+      <td style="max-width:340px;">{{ n.body or n.error_message or '—' }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6" class="empty-cell">No reminders logged yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,27 +1,54 @@
-# ClinicFlow V3.0 (Upgraded Checkpoint)
+# GymFlow — Gym Management Software
 
-Upgraded from ClinicFlow AI V2.0 (`clinicflow-ai-v2`, commit `7c8ada5`) to match the ClinicFlow V3.0 non-AI reference architecture (`ClinicFlow_v3.0`, commit `970ea38`), with security, database, and runtime fixes applied.
+**Manage your gym. Track your members. Simplify bookings. Grow your business.**
 
-## Key Changes from V2.0
-- Flattened application from `bot/` to repository root.
-- Removed Groq AI fallback (`services/ai_service.py`, `groq` dependency, `GROQ_*` env vars).
-- Preserved V2.0 bugfixes: `clear_session()` on admin cancel and doctor emergency leave.
-- Added CSRF protection across all admin POST forms.
-- Replaced plaintext password comparison with `werkzeug.security` hashing and added login rate limiting.
-- Disabled `/admin/secret-<token>` passwordless login by default (`ENABLE_SECRET_LOGIN=false`).
-- Enabled SQLite `PRAGMA foreign_keys = ON` and absolute `schema.sql` path resolution.
-- Normalized E.164 phone numbers across DB/services to prevent `whatsapp:whatsapp:` double prefixing.
-- Added lazy Twilio client initialization, optional `X-Twilio-Signature` validation, and structured logging.
-- Added guarded scheduler startup and error handlers (`400`, `404`, `500`).
+GymFlow is a deterministic, commercial gym management platform built with Python, Flask, SQLite, APScheduler, Twilio WhatsApp, and official Google Wallet Generic Pass support.
 
-## Run Locally
+> **No AI / No Chatbot / No Online Payment Gateway:** All workflows use deterministic backend logic, database records, and scheduled jobs. Customers pay at reception (Cash / UPI / Other), and authorized staff confirm payments.
+
+## Core Features
+- **Role-Based Access Control:** Owner, Receptionist, and optional Member account portal.
+- **Member Management:** Unique IDs (`GF-000001`), duplicate phone prevention, full profile history, search & status/inactivity filters.
+- **Configurable Membership Plans & Status:** Calendar-day expiry rules (`0 days = EXPIRED`), early renewal carries forward remaining days, payment-gated activation.
+- **Offline Reception Payments:** Cash / UPI / Other recording, transactional activation/renewal, idempotency protection, CSV export.
+- **Multi-Category Booking System:** Gym Sessions, Personal Training (with trainer availability), Group Fitness Classes (with capacity), and Trial Sessions — all toggleable. No mandatory account required for booking.
+- **Google Wallet & Backup QR Attendance:** Official Google Wallet `GenericClass`/`GenericObject` RS256 Save link when credentials are configured, plus `segno`-generated SVG QR fallback. Reception scanner validates tokens server-side, blocks expired members by default (audited override option), and prevents duplicate scans via cooldown window.
+- **Retention & Reminders:** Attendance-based inactivity tracking (`3+`, `7+`, `14+` days, with never-visited tracked separately), configurable expiry reminders (`7,3,1,0` days), deduplication ledger, automatic stop on visit/renewal, and retry queue.
+- **Deterministic WhatsApp Bot:** `STATUS`, `BOOKINGS`, `CANCEL <BK-XXXXXX>`, `STOP` / `OPTIN`.
+- **Owner Dashboard & Analytics:** 16 real DB-backed KPI cards, Chart.js analytics with date-range presets/custom ranges, confirmed revenue only, immutable audit logs, and scheduled job history.
+
+## Quick Start
 ```bash
 pip install -r requirements.txt
 cp .env.example .env
+# Edit .env with SECRET_KEY, OWNER_EMAIL, OWNER_PASSWORD (and optional Twilio / Google Wallet creds)
 python app.py
 ```
 
-## Run Verification Tests
+### Key URLs
+- Public Home: `/`
+- Customer Booking: `/book`
+- Member Portal & QR Pass: `/member/login`
+- Staff Login (Owner / Receptionist): `/admin/login`
+- Health Check: `/health`
+
+## Run Tests
 ```bash
-python -m unittest tests/test_clinicflow_v3.py -v
+python -m unittest tests/test_gymflow.py -v
 ```
+
+## Documentation Index
+- [V2_TO_V3_UPGRADE_REPORT.md](V2_TO_V3_UPGRADE_REPORT.md)
+- [V2_TO_V3_TEST_REPORT.md](V2_TO_V3_TEST_REPORT.md)
+- [GYMFLOW_PRODUCT_REQUIREMENTS.md](GYMFLOW_PRODUCT_REQUIREMENTS.md)
+- [GYMFLOW_ARCHITECTURE.md](GYMFLOW_ARCHITECTURE.md)
+- [GYMFLOW_DATABASE_SCHEMA.md](GYMFLOW_DATABASE_SCHEMA.md)
+- [GYMFLOW_SETUP_GUIDE.md](GYMFLOW_SETUP_GUIDE.md)
+- [GYMFLOW_WHATSAPP_SETUP.md](GYMFLOW_WHATSAPP_SETUP.md)
+- [GYMFLOW_GOOGLE_WALLET_SETUP.md](GYMFLOW_GOOGLE_WALLET_SETUP.md)
+- [GYMFLOW_TEST_REPORT.md](GYMFLOW_TEST_REPORT.md)
+
+## Recoverable Git Checkpoints
+- `clinicflow-ai-v2` branch (`7c8ada5`): Original ClinicFlow AI V2.0
+- `clinicflow-v3-upgraded` tag (`eb2201e`): Upgraded & tested ClinicFlow V3.0 checkpoint
+- `gymflow` branch: Active GymFlow application

@@ -1,0 +1,182 @@
+{% extends "base_app.html" %}
+{% block title %}{{ member.full_name }} ({{ member.member_code }}){% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <a href="{{ url_for('staff.members') }}" style="font-size:12.5px; color:var(--brand); font-weight:600;">← Back to Members</a>
+    <h1 class="page-title">{{ member.full_name }} <small style="font-size:15px; color:var(--muted); font-weight:600;">{{ member.member_code }}</small></h1>
+    <p class="page-subtitle">{{ member.phone }}{% if member.email %} · {{ member.email }}{% endif %}</p>
+  </div>
+  <div>
+    <span class="badge badge-{{ member.membership_status }}" style="font-size:13px; padding:7px 14px;">{{ member.membership_label }}</span>
+  </div>
+</div>
+
+<div class="grid-3 mb-20">
+  <!-- Membership & Offline Payment Recording -->
+  <div class="card" style="grid-column: span 2;">
+    <h2 class="card-title">Membership & Offline Payment (Reception)</h2>
+    <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:12px; background:#F8FAFC; padding:14px; border-radius:10px; border:1px solid var(--border); margin-bottom:18px;">
+      <div><small style="color:var(--muted);display:block;">Current Plan</small><strong>{{ member.plan_name or 'None' }}</strong></div>
+      <div><small style="color:var(--muted);display:block;">Expiry Date</small><strong>{{ member.expiry_date or '—' }}</strong></div>
+      <div><small style="color:var(--muted);display:block;">Days Left</small><strong>{{ member.days_remaining if member.membership_status != 'none' else 0 }}</strong></div>
+      <div><small style="color:var(--muted);display:block;">Last Visit</small><strong>{{ member.last_attendance_date or 'Never' }}</strong></div>
+    </div>
+
+    <form method="POST" action="{{ url_for('staff.record_payment') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="member_id" value="{{ member.id }}">
+      <input type="hidden" name="idempotency_key" value="{{ idem_token }}">
+      <input type="hidden" name="redirect_to" value="{{ url_for('staff.member_profile', member_id=member.id) }}">
+      <div class="form-grid">
+        <div class="field">
+          <label>Plan (Activates / Renews) *</label>
+          <select name="plan_id" id="planSelect" required>
+            <option value="">Select plan...</option>
+            {% for p in plans %}
+            <option value="{{ p.id }}" data-price="{{ p.price_amount }}">{{ p.name }} ({{ gym.currency_symbol }}{{ "%.0f"|format(p.price_amount) }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field"><label>Amount Received ({{ gym.currency_symbol }}) *</label><input type="number" step="0.01" min="1" name="amount" id="amountInput" required></div>
+        <div class="field">
+          <label>Payment Method *</label>
+          <select name="payment_method" required>
+            <option value="cash">Cash</option>
+            <option value="upi">UPI</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+        <div class="field"><label>Payment Date</label><input type="date" name="payment_date" value="{{ today }}"></div>
+        <div class="field"><label>Reference # (UPI/Receipt)</label><input type="text" name="reference_no" placeholder="Optional"></div>
+        <div class="field"><label>Notes</label><input type="text" name="notes" placeholder="Optional note"></div>
+      </div>
+      <div class="mt-16" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+        <button type="submit" class="btn btn-success">Confirm Payment & Activate / Renew</button>
+        <small style="color:var(--muted);">Duplicate submit protection active. Paid days carry forward on early renewal.</small>
+      </div>
+    </form>
+  </div>
+
+  <!-- QR / Google Wallet Pass -->
+  <div class="pass-card">
+    <div style="font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:#94A3B8;">Attendance Pass</div>
+    <div style="font-size:15px; font-weight:800; margin-top:2px;">{{ member.member_code }}</div>
+    <div class="pass-qr-frame">
+      <img src="{{ url_for('staff.member_qr_svg', member_id=member.id) }}" alt="Member QR Pass">
+    </div>
+    <div style="font-size:11px; color:#94A3B8; margin-bottom:10px; word-break:break-all;">
+      Mode: <strong>{{ pass_info.mode }}</strong>
+      {% if not wallet_ready %}<br>{{ wallet_reason }}{% endif %}
+    </div>
+    {% if pass_info.mode == 'google_wallet' and pass_info.save_url %}
+      <a href="{{ pass_info.save_url }}" target="_blank" class="btn btn-primary btn-sm" style="margin-bottom:8px;">Open Google Wallet Link</a><br>
+    {% endif %}
+    <div style="margin-top:6px;">
+      <form method="POST" action="{{ url_for('staff.member_rotate_qr', member_id=member.id) }}" onsubmit="return confirm('Rotate QR token? The previous QR code will stop working immediately.')">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-sm" style="background:#334155; color:#fff;">Rotate QR Token</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Profile -->
+<div class="card mb-20">
+  <h2 class="card-title">Edit Member Details</h2>
+  <form method="POST" action="{{ url_for('staff.edit_member', member_id=member.id) }}" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field"><label>Full Name</label><input name="full_name" value="{{ member.full_name }}" required></div>
+    <div class="field"><label>Phone</label><input name="phone" value="{{ member.phone }}" required></div>
+    <div class="field"><label>Email</label><input type="email" name="email" value="{{ member.email or '' }}"></div>
+    <div class="field"><label>DOB</label><input type="date" name="dob" value="{{ member.dob or '' }}"></div>
+    <div class="field"><label>Emergency Contact</label><input name="emergency_contact" value="{{ member.emergency_contact or '' }}"></div>
+    <div class="field"><label>Notes</label><input name="notes" value="{{ member.notes or '' }}"></div>
+    <div class="field" style="justify-content:flex-end;">
+      <label class="checkbox-row"><input type="checkbox" name="whatsapp_opt_in" {% if member.whatsapp_opt_in %}checked{% endif %}> WhatsApp Opt-In</label>
+    </div>
+    <div class="field" style="justify-content:flex-end;"><button type="submit" class="btn btn-dark">Save Changes</button></div>
+  </form>
+</div>
+
+<div class="grid-2 mb-20">
+  <div class="card">
+    <h2 class="card-title">Payment History</h2>
+    <div class="table-wrap" style="box-shadow:none; border:none;">
+      <table>
+        <thead><tr><th>Receipt</th><th>Plan</th><th>Amount</th><th>Method</th><th>Date</th></tr></thead>
+        <tbody>
+        {% for p in member.payments %}
+        <tr>
+          <td><strong>{{ p.payment_code }}</strong></td>
+          <td>{{ p.plan_name or '—' }}</td>
+          <td>{{ gym.currency_symbol }}{{ "%.2f"|format(p.amount) }}</td>
+          <td>{{ p.payment_method|upper }}</td>
+          <td>{{ p.payment_date }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="empty-cell">No payments recorded yet.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">Attendance History</h2>
+    <div class="table-wrap" style="box-shadow:none; border:none;">
+      <table>
+        <thead><tr><th>Date</th><th>Time</th><th>Source</th><th>Result</th><th>Days Left</th></tr></thead>
+        <tbody>
+        {% for a in member.attendance_history %}
+        <tr>
+          <td>{{ a.check_in_date }}</td>
+          <td>{{ a.check_in_time }}</td>
+          <td>{{ a.scan_source }}</td>
+          <td><span class="badge badge-{{ a.validation_status }}">{{ a.validation_status.replace('_',' ') }}</span></td>
+          <td>{{ a.days_remaining_at_scan }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="empty-cell">No attendance records yet.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2 class="card-title">Booking History</h2>
+  <div class="table-wrap" style="box-shadow:none; border:none;">
+    <table>
+      <thead><tr><th>ID</th><th>Category</th><th>Trainer / Class</th><th>Date</th><th>Time</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for b in member.bookings %}
+      <tr>
+        <td><strong>{{ b.booking_code }}</strong></td>
+        <td>{{ b.category_name }}</td>
+        <td>{{ b.class_title or b.trainer_name or '—' }}</td>
+        <td>{{ b.booking_date }}</td>
+        <td>{{ b.start_time }}–{{ b.end_time }}</td>
+        <td><span class="badge badge-{{ b.status }}">{{ b.status }}</span></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="empty-cell">No bookings found.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const sel = document.getElementById('planSelect');
+const amt = document.getElementById('amountInput');
+if (sel && amt) {
+  sel.addEventListener('change', () => {
+    const opt = sel.options[sel.selectedIndex];
+    if (opt && opt.dataset.price) amt.value = opt.dataset.price;
+  });
+}
+</script>
+{% endblock %}

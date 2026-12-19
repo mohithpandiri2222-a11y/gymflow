@@ -1,0 +1,45 @@
+{% extends "base_app.html" %}
+{% block title %}Attendance History{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Attendance History</h1>
+    <p class="page-subtitle">{{ today_count }} check-in(s) recorded today.</p>
+  </div>
+  <div class="actions-row">
+    <a href="{{ url_for('staff.scanner') }}" class="btn btn-primary">Open Scanner</a>
+    <a href="{{ url_for('staff.attendance_export', **filters) }}" class="btn btn-outline">Export CSV</a>
+  </div>
+</div>
+
+<form method="GET" action="{{ url_for('staff.attendance') }}" class="filter-bar">
+  <div class="field"><label>From</label><input type="date" name="start_date" value="{{ filters.start_date }}"></div>
+  <div class="field"><label>To</label><input type="date" name="end_date" value="{{ filters.end_date }}"></div>
+  <div class="field" style="flex:1; min-width:180px;"><label>Search</label><input name="search" value="{{ filters.search }}" placeholder="Member ID, name, ATT code"></div>
+  <button type="submit" class="btn btn-dark">Filter</button>
+  <a href="{{ url_for('staff.attendance') }}" class="btn btn-outline">Reset</a>
+</form>
+
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Attendance ID</th><th>Member</th><th>Date</th><th>Time</th><th>Source</th><th>Validation</th><th>Days Left</th><th>Scanned By</th><th>Notes</th></tr></thead>
+    <tbody>
+    {% for r in records %}
+    <tr>
+      <td><strong>{{ r.attendance_code }}</strong></td>
+      <td><a href="{{ url_for('staff.member_profile', member_id=r.member_id) }}" style="color:var(--brand); font-weight:600;">{{ r.member_name }}</a><br><small style="color:var(--muted);">{{ r.member_code }}</small></td>
+      <td>{{ r.check_in_date }}</td>
+      <td>{{ r.check_in_time }}</td>
+      <td>{{ r.scan_source }}</td>
+      <td><span class="badge badge-{{ r.validation_status }}">{{ r.validation_status.replace('_',' ') }}</span></td>
+      <td>{{ r.days_remaining_at_scan }}</td>
+      <td>{{ r.scanned_by_name or '—' }}</td>
+      <td>{{ r.notes or '—' }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="9" class="empty-cell">No attendance records found.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

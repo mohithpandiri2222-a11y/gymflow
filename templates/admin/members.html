@@ -1,0 +1,82 @@
+{% extends "base_app.html" %}
+{% block title %}Members{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Members</h1>
+    <p class="page-subtitle">Search, filter, register, and manage gym member profiles.</p>
+  </div>
+</div>
+
+<div class="card mb-20">
+  <h2 class="card-title">Register New Member</h2>
+  <form method="POST" action="{{ url_for('staff.create_member') }}" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field"><label>Full Name *</label><input name="full_name" required placeholder="Rahul Kumar"></div>
+    <div class="field"><label>Phone Number *</label><input name="phone" required placeholder="+91 98765 43210"></div>
+    <div class="field"><label>Email (optional)</label><input type="email" name="email" placeholder="rahul@example.com"></div>
+    <div class="field"><label>Date of Birth (optional)</label><input type="date" name="dob"></div>
+    <div class="field"><label>Emergency Contact</label><input name="emergency_contact" placeholder="+91 ..."></div>
+    <div class="field"><label>Member Login Password (opt.)</label><input type="password" name="password" placeholder="Optional portal access"></div>
+    <div class="field" style="justify-content:flex-end;">
+      <label class="checkbox-row"><input type="checkbox" name="whatsapp_opt_in" checked> WhatsApp Opt-In</label>
+    </div>
+    <div class="field" style="justify-content:flex-end;">
+      <button type="submit" class="btn btn-primary">+ Add Member</button>
+    </div>
+  </form>
+</div>
+
+<form method="GET" action="{{ url_for('staff.members') }}" class="filter-bar">
+  <div class="field" style="flex:1; min-width:220px;">
+    <label>Search Name, Phone, or Member ID</label>
+    <input type="text" name="search" value="{{ search }}" placeholder="e.g. GF-000001 or Rahul">
+  </div>
+  <div class="field" style="min-width:190px;">
+    <label>Filter</label>
+    <select name="filter">
+      <option value="all" {% if filter=='all' %}selected{% endif %}>All Members</option>
+      <option value="active" {% if filter=='active' %}selected{% endif %}>Active (incl. expiring soon)</option>
+      <option value="expiring_soon" {% if filter=='expiring_soon' %}selected{% endif %}>Expiring Soon</option>
+      <option value="expired" {% if filter=='expired' %}selected{% endif %}>Expired / No Plan</option>
+      <option value="inactive" {% if filter=='inactive' %}selected{% endif %}>Inactive (3+ days)</option>
+      <option value="never_visited" {% if filter=='never_visited' %}selected{% endif %}>Never Visited</option>
+    </select>
+  </div>
+  <button type="submit" class="btn btn-dark">Apply</button>
+  <a href="{{ url_for('staff.members') }}" class="btn btn-outline">Reset</a>
+</form>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Member ID</th><th>Name</th><th>Phone</th><th>Plan</th><th>Expiry</th><th>Days Left</th><th>Status</th><th>Last Visit</th><th></th></tr>
+    </thead>
+    <tbody>
+    {% for m in members %}
+    <tr>
+      <td><strong>{{ m.member_code }}</strong></td>
+      <td><a href="{{ url_for('staff.member_profile', member_id=m.id) }}" style="color:var(--brand); font-weight:700;">{{ m.full_name }}</a></td>
+      <td>{{ m.phone }}</td>
+      <td>{{ m.plan_name or '—' }}</td>
+      <td>{{ m.expiry_date or '—' }}</td>
+      <td>{{ m.days_remaining if m.membership_status != 'none' else '—' }}</td>
+      <td><span class="badge badge-{{ m.membership_status }}">{{ m.membership_label }}</span></td>
+      <td>
+        {% if m.last_attendance_date %}
+          {{ m.last_attendance_date }}
+          <br><small style="color:var(--muted);">{{ m.days_since_visit }}d ago</small>
+        {% else %}
+          <span class="badge badge-never_visited">Never visited</span>
+        {% endif %}
+      </td>
+      <td><a href="{{ url_for('staff.member_profile', member_id=m.id) }}" class="btn btn-outline btn-sm">Open</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="9" class="empty-cell">No members match your search.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="page-subtitle mt-16">{{ members|length }} member(s) shown.</p>
+{% endblock %}

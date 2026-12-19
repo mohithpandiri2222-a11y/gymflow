@@ -1,0 +1,41 @@
+{% extends "base_public.html" %}
+{% block title %}Welcome{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>Manage your gym.<br>Track your members.<br>Simplify bookings.</h1>
+  <p>Reserve gym sessions, personal training, group fitness classes, or a free trial in seconds. Pay memberships directly at reception and check in with your digital QR pass.</p>
+  <div class="actions-row">
+    <a href="{{ url_for('public.book') }}" class="btn btn-primary btn-lg">Book a Session</a>
+    <a href="{{ url_for('public.member_login') }}" class="btn btn-outline btn-lg" style="background:rgba(255,255,255,.1); color:#fff; border-color:rgba(255,255,255,.25);">Member Login & QR Pass</a>
+  </div>
+</section>
+
+<h2 style="font-size:20px; font-weight:800; margin-bottom:14px;">Available Booking Options</h2>
+<div class="grid-4 mb-20">
+  {% for cat in categories %}
+  <div class="card">
+    <h3 style="font-size:15px; font-weight:700; margin-bottom:6px;">{{ cat.name }}</h3>
+    <p style="font-size:13px; color:var(--muted); margin-bottom:12px;">{{ cat.description }}</p>
+    <div style="font-size:12px; color:var(--muted); margin-bottom:14px;">{{ cat.slot_duration_mins }} min · {{ cat.start_time }}–{{ cat.end_time }}</div>
+    <a href="{{ url_for('public.book') }}?category_id={{ cat.id }}" class="btn btn-dark btn-sm">Reserve Slot</a>
+  </div>
+  {% endfor %}
+</div>
+
+<h2 style="font-size:20px; font-weight:800; margin-bottom:14px; margin-top:28px;">Membership Plans</h2>
+<div class="grid-4">
+  {% for p in plans %}
+  <div class="card" style="display:flex; flex-direction:column; justify-content:space-between;">
+    <div>
+      <div style="font-size:12px; font-weight:700; color:var(--brand); text-transform:uppercase;">{{ p.duration_months }} Month{{ 's' if p.duration_months != 1 else '' }}</div>
+      <h3 style="font-size:18px; font-weight:800; margin:4px 0;">{{ p.name }}</h3>
+      <div style="font-size:28px; font-weight:800; margin:10px 0;">{{ gym.currency_symbol }}{{ "%.0f"|format(p.price_amount) }}</div>
+      <p style="font-size:13px; color:var(--muted);">{{ p.description }}</p>
+    </div>
+    <div style="margin-top:16px; font-size:12px; color:var(--muted); padding-top:12px; border-top:1px solid var(--border);">
+      Pay at reception (Cash / UPI) to activate
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,72 @@
+{% extends "base_app.html" %}
+{% block title %}Analytics{% endblock %}
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Business Analytics</h1>
+    <p class="page-subtitle">Real database records for {{ data.start_date }} to {{ data.end_date }}. Confirmed payments only.</p>
+  </div>
+</div>
+
+<form method="GET" action="{{ url_for('staff.analytics') }}" class="filter-bar">
+  <div class="tabs" style="border:none; margin:0; padding:0;">
+    {% for key, label in [('today','Today'),('last_7','Last 7 Days'),('this_month','This Month'),('last_month','Last Month'),('this_year','This Year')] %}
+    <a class="tab-btn {% if preset==key %}active{% endif %}" href="{{ url_for('staff.analytics', preset=key) }}">{{ label }}</a>
+    {% endfor %}
+  </div>
+  <input type="hidden" name="preset" value="custom">
+  <div class="field"><label>Start</label><input type="date" name="start_date" value="{{ data.start_date }}"></div>
+  <div class="field"><label>End</label><input type="date" name="end_date" value="{{ data.end_date }}"></div>
+  <button type="submit" class="btn btn-dark btn-sm">Apply Range</button>
+</form>
+
+<div class="grid-4 mb-20">
+  <div class="kpi-card kpi-emerald">
+    <span class="kpi-label">Range Revenue</span>
+    <span class="kpi-value">{{ gym.currency_symbol }}{{ "%.0f"|format(data.range_revenue) }}</span>
+    <span class="kpi-sub">Prev period: {{ gym.currency_symbol }}{{ "%.0f"|format(data.prev_revenue) }}</span>
+  </div>
+  <div class="kpi-card kpi-brand"><span class="kpi-label">Range Bookings</span><span class="kpi-value">{{ data.range_bookings }}</span></div>
+  <div class="kpi-card kpi-info"><span class="kpi-label">Range Attendance</span><span class="kpi-value">{{ data.range_attendance }}</span></div>
+  <div class="kpi-card"><span class="kpi-label">Renewals</span><span class="kpi-value">{{ data.renewals_count }}</span></div>
+</div>
+
+<div class="grid-2 mb-20">
+  <div class="card"><h2 class="card-title">Confirmed Revenue Trend</h2><div class="chart-box"><canvas id="revTrend"></canvas></div></div>
+  <div class="card"><h2 class="card-title">Bookings Trend</h2><div class="chart-box"><canvas id="bookTrend"></canvas></div></div>
+</div>
+
+<div class="grid-3 mb-20">
+  <div class="card"><h2 class="card-title">Revenue by Plan</h2><div class="chart-box"><canvas id="revPlan"></canvas></div></div>
+  <div class="card"><h2 class="card-title">Revenue by Payment Method</h2><div class="chart-box"><canvas id="revMethod"></canvas></div></div>
+  <div class="card"><h2 class="card-title">Bookings by Category</h2><div class="chart-box"><canvas id="bookCat"></canvas></div></div>
+</div>
+
+<div class="grid-2 mb-20">
+  <div class="card"><h2 class="card-title">Attendance Trend</h2><div class="chart-box"><canvas id="attTrend"></canvas></div></div>
+  <div class="card"><h2 class="card-title">Active Memberships by Plan</h2><div class="chart-box"><canvas id="memPlan"></canvas></div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const PALETTE = ['#EA580C','#059669','#2563EB','#D97706','#7C3AED','#0891B2','#DC2626'];
+const revTrend = {{ data.revenue_trend | tojson }};
+const bookTrend = {{ data.booking_trend | tojson }};
+const revPlan = {{ data.revenue_by_plan | tojson }};
+const revMethod = {{ data.revenue_by_method | tojson }};
+const bookCat = {{ data.booking_by_category | tojson }};
+const attTrend = {{ data.attendance_trend | tojson }};
+const memPlan = {{ data.membership_by_plan | tojson }};
+
+new Chart(document.getElementById('revTrend'), { type: 'bar', data: { labels: revTrend.map(x=>x.label), datasets: [{ label: 'Revenue', data: revTrend.map(x=>x.total), backgroundColor: '#059669', borderRadius: 5 }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } } });
+new Chart(document.getElementById('bookTrend'), { type: 'line', data: { labels: bookTrend.map(x=>x.label), datasets: [{ label: 'Bookings', data: bookTrend.map(x=>x.count), borderColor: '#EA580C', backgroundColor: 'rgba(234,88,12,.15)', fill: true, tension: 0.3 }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } } });
+new Chart(document.getElementById('revPlan'), { type: 'doughnut', data: { labels: revPlan.map(x=>x.label), datasets: [{ data: revPlan.map(x=>x.total), backgroundColor: PALETTE }] }, options: { responsive: true, maintainAspectRatio: false } });
+new Chart(document.getElementById('revMethod'), { type: 'pie', data: { labels: revMethod.map(x=>x.label), datasets: [{ data: revMethod.map(x=>x.total), backgroundColor: PALETTE }] }, options: { responsive: true, maintainAspectRatio: false } });
+new Chart(document.getElementById('bookCat'), { type: 'doughnut', data: { labels: bookCat.map(x=>x.label), datasets: [{ data: bookCat.map(x=>x.count), backgroundColor: PALETTE }] }, options: { responsive: true, maintainAspectRatio: false } });
+new Chart(document.getElementById('attTrend'), { type: 'bar', data: { labels: attTrend.map(x=>x.label), datasets: [{ label: 'Check-ins', data: attTrend.map(x=>x.count), backgroundColor: '#2563EB', borderRadius: 5 }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } } });
+new Chart(document.getElementById('memPlan'), { type: 'bar', data: { labels: memPlan.map(x=>x.label), datasets: [{ label: 'Active Members', data: memPlan.map(x=>x.count), backgroundColor: '#7C3AED', borderRadius: 5 }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } } });
+</script>
+{% endblock %}

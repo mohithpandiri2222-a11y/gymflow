@@ -1,9 +1,10 @@
 import logging
-from flask import Blueprint, request, abort
+from flask import Blueprint, abort, request
 from config import Config
-from db.connection import get_db, normalize_phone
-from services.chatbot_service import handle_message
-from services.whatsapp_service import send_whatsapp
+from db.connection import get_default_gym_id, normalize_phone
+from services.member_service import get_member_by_phone
+from services.whatsapp_bot_service import handle_whatsapp_command
+from services.whatsapp_service import log_inbound_whatsapp, send_and_log_whatsapp
 
 logger = logging.getLogger(__name__)
 webhook_bp = Blueprint("webhook", __name__)
@@ -27,25 +28,20 @@ def _verify_twilio_signature() -> bool:
 
 @webhook_bp.route("/whatsapp-webhook", methods=["POST"])
 def whatsapp_webhook():
-    """Handle incoming Twilio WhatsApp webhook POST requests."""
+    """Deterministic Twilio WhatsApp webhook — NO AI / NO LLM."""
     if not _verify_twilio_signature():
         abort(403)
 
     from_number = request.form.get("From", "")
     body = request.form.get("Body", "").strip()
-
     if not from_number or not body:
         return "OK", 200
 
+    gym_id = get_default_gym_id()
     phone = normalize_phone(from_number)
-    db = get_db()
-    db.execute(
-        "INSERT INTO logs (phone, event, details) VALUES (?, 'incoming', ?)",
-        (phone, body),
-    )
-    db.commit()
-    db.close()
+    member = get_member_by_phone(gym_id, phone)
+    log_inbound_whatsapp(gym_id, phone, body, member_id=member["id"] if member else None)
 
-    reply = handle_message(phone, body)
-    send_whatsapp(phone, reply)
+    reply = handle_whatsapp_command(gym_id, phone, body)
+    send_and_log_whatsapp(gym_id, phone, reply, member_id=member["id"] if member else None, message_type="command_reply")
     return "OK", 200

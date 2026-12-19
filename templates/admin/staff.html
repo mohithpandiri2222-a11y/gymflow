@@ -1,0 +1,48 @@
+{% extends "base_app.html" %}
+{% block title %}Staff Accounts{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Staff Management</h1>
+    <p class="page-subtitle">Create and manage receptionist &amp; owner accounts with role-based permissions.</p>
+  </div>
+</div>
+
+<div class="card mb-20">
+  <h2 class="card-title">Add Staff Account</h2>
+  <form method="POST" action="{{ url_for('staff.staff_create') }}" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field"><label>Full Name *</label><input name="full_name" required></div>
+    <div class="field"><label>Email *</label><input type="email" name="email" required></div>
+    <div class="field"><label>Phone</label><input name="phone"></div>
+    <div class="field"><label>Role</label><select name="role"><option value="receptionist">Receptionist</option><option value="owner">Owner</option></select></div>
+    <div class="field"><label>Password (min 8 chars) *</label><input type="password" name="password" minlength="8" required></div>
+    <div class="field" style="justify-content:flex-end;"><button type="submit" class="btn btn-primary">+ Create Account</button></div>
+  </form>
+</div>
+
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Created</th><th>Action</th></tr></thead>
+    <tbody>
+    {% for u in users %}
+    <tr>
+      <td><strong>{{ u.full_name }}</strong></td>
+      <td>{{ u.email }}</td>
+      <td><span class="badge badge-info">{{ u.role }}</span></td>
+      <td><span class="badge {{ 'badge-active' if u.is_active else 'badge-expired' }}">{{ 'Active' if u.is_active else 'Disabled' }}</span></td>
+      <td>{{ u.created_at[:10] if u.created_at else '—' }}</td>
+      <td>
+        {% if u.id != staff.id %}
+        <form method="POST" action="{{ url_for('staff.staff_toggle', user_id=u.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-outline btn-sm">{{ 'Disable' if u.is_active else 'Enable' }}</button>
+        </form>
+        {% else %}<small style="color:var(--muted);">Current user</small>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

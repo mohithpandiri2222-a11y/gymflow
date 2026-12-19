@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Staff Login — GymFlow</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/gymflow.css') }}">
+</head>
+<body>
+<div class="login-shell">
+  <div class="login-card">
+    <div style="display:flex; align-items:center; gap:12px; margin-bottom:24px;">
+      <div class="brand-mark" style="width:44px;height:44px;font-size:18px;">GF</div>
+      <div>
+        <h1 style="font-size:22px;font-weight:800;letter-spacing:-0.02em;">GymFlow</h1>
+        <p style="font-size:12.5px;color:var(--muted);">{{ gym.name if gym else 'Staff Portal' }}</p>
+      </div>
+    </div>
+
+    {% if error %}
+      <div class="flash flash-error mb-20">{{ error }}</div>
+    {% endif %}
+
+    <form method="POST" action="{{ url_for('staff.login') }}" style="display:flex; flex-direction:column; gap:14px;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field">
+        <label for="email">Email Address</label>
+        <input type="email" id="email" name="email" placeholder="owner@gymflow.local" required autofocus>
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password" placeholder="Enter your password" required>
+      </div>
+      <button type="submit" class="btn btn-primary btn-lg" style="width:100%; margin-top:6px;">Sign In</button>
+    </form>
+
+    <div style="margin-top:20px; text-align:center; font-size:12.5px; color:var(--muted);">
+      <a href="{{ url_for('public.home') }}" style="color:var(--brand); font-weight:600;">← Back to Public Booking Site</a>
+    </div>
+  </div>
+</div>
+</body>
+</html>

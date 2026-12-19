@@ -1,0 +1,128 @@
+{% extends "base_app.html" %}
+{% block title %}Settings & Logs{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Settings, Integrations &amp; Logs</h1>
+    <p class="page-subtitle">Configure gym rules, reminders, WhatsApp, Google Wallet status, scheduled jobs &amp; audit trail.</p>
+  </div>
+</div>
+
+<div class="grid-2 mb-20">
+  <div class="card">
+    <h2 class="card-title">Integration Health</h2>
+    <div style="display:grid; gap:10px; font-size:13.5px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span>Twilio WhatsApp API</span>
+        <span class="badge {{ 'badge-success' if wa_configured else 'badge-warning' }}">{{ 'Configured' if wa_configured else 'Not Configured' }}</span>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span>Google Wallet Pass API</span>
+        <span class="badge {{ 'badge-success' if wallet_ready else 'badge-warning' }}">{{ 'Ready' if wallet_ready else 'Local QR Fallback' }}</span>
+      </div>
+      <small style="color:var(--muted);">{{ wallet_reason }}</small>
+    </div>
+    <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;">
+    <h3 style="font-size:13px; font-weight:700; margin-bottom:10px;">Run Scheduled Jobs Manually</h3>
+    <div class="actions-row">
+      <form method="POST" action="{{ url_for('staff.settings_run_job', job_name='expiry_reminders') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline btn-sm">Run Expiry Reminders</button></form>
+      <form method="POST" action="{{ url_for('staff.settings_run_job', job_name='inactivity_reminders') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline btn-sm">Run Inactivity Reminders</button></form>
+      <form method="POST" action="{{ url_for('staff.settings_run_job', job_name='whatsapp_retries') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline btn-sm">Retry Failed WA</button></form>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">Gym Details</h2>
+    <form method="POST" action="{{ url_for('staff.settings_gym') }}" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field"><label>Gym Name</label><input name="name" value="{{ gym.name }}" required></div>
+      <div class="field"><label>Phone</label><input name="phone" value="{{ gym.phone }}"></div>
+      <div class="field"><label>Email</label><input name="email" value="{{ gym.email }}"></div>
+      <div class="field"><label>Currency Symbol</label><input name="currency_symbol" value="{{ gym.currency_symbol }}"></div>
+      <div class="field"><label>Timezone</label><input name="timezone" value="{{ gym.timezone }}"></div>
+      <div class="field"><label>Address</label><input name="address" value="{{ gym.address }}"></div>
+      <div class="field" style="grid-column:1 / -1;"><button type="submit" class="btn btn-dark">Save Gym Details</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="card mb-20">
+  <h2 class="card-title">Membership, Booking, QR &amp; Reminder Rules</h2>
+  <form method="POST" action="{{ url_for('staff.settings_rules') }}" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field"><label>Expiring Soon Threshold (days)</label><input type="number" name="expiring_soon_days" value="{{ settings.expiring_soon_days }}"></div>
+    <div class="field"><label>Expiry Reminder Days (CSV)</label><input name="expiry_reminder_days" value="{{ settings.expiry_reminder_days }}" placeholder="7,3,1,0"></div>
+    <div class="field"><label>Inactivity Tier 1 (days)</label><input type="number" name="inactivity_days_tier1" value="{{ settings.inactivity_days_tier1 }}"></div>
+    <div class="field"><label>Inactivity Tier 2 (days)</label><input type="number" name="inactivity_days_tier2" value="{{ settings.inactivity_days_tier2 }}"></div>
+    <div class="field"><label>Inactivity Tier 3 (days)</label><input type="number" name="inactivity_days_tier3" value="{{ settings.inactivity_days_tier3 }}"></div>
+    <div class="field"><label>Inactivity Repeat Interval (days)</label><input type="number" name="inactivity_repeat_days" value="{{ settings.inactivity_repeat_days }}"></div>
+    <div class="field"><label>QR Cooldown (mins)</label><input type="number" name="qr_scan_cooldown_mins" value="{{ settings.qr_scan_cooldown_mins }}"></div>
+    <div class="field"><label>Booking Cancel Cutoff (hours)</label><input type="number" name="booking_cancel_cutoff_hours" value="{{ settings.booking_cancel_cutoff_hours }}"></div>
+    <div class="field"><label>Google Wallet Issuer ID</label><input name="wallet_issuer_id" value="{{ settings.wallet_issuer_id or '' }}"></div>
+    <div class="field"><label>Google Wallet Class Suffix</label><input name="wallet_class_suffix" value="{{ settings.wallet_class_suffix or 'gymflow_membership_v1' }}"></div>
+    <div class="field" style="justify-content:center; gap:8px;">
+      <label class="checkbox-row"><input type="checkbox" name="auto_confirm_bookings" {% if settings.auto_confirm_bookings %}checked{% endif %}> Auto-Confirm Bookings</label>
+      <label class="checkbox-row"><input type="checkbox" name="allow_expired_override" {% if settings.allow_expired_override %}checked{% endif %}> Allow Expired QR Override</label>
+      <label class="checkbox-row"><input type="checkbox" name="whatsapp_enabled" {% if settings.whatsapp_enabled %}checked{% endif %}> Enable WhatsApp Messages</label>
+      <label class="checkbox-row"><input type="checkbox" name="wallet_enabled" {% if settings.wallet_enabled %}checked{% endif %}> Enable Google Wallet Sync</label>
+    </div>
+    <div class="field" style="justify-content:flex-end;"><button type="submit" class="btn btn-primary">Save Rules</button></div>
+  </form>
+</div>
+
+<div class="grid-2 mb-20">
+  <div class="card">
+    <h2 class="card-title">Scheduled Job Runs</h2>
+    <div class="table-wrap" style="box-shadow:none; border:none;">
+      <table>
+        <thead><tr><th>Job</th><th>Status</th><th>Processed</th><th>Failed</th><th>Started</th></tr></thead>
+        <tbody>
+        {% for j in job_runs %}
+        <tr><td>{{ j.job_name }}</td><td><span class="badge badge-{{ j.status }}">{{ j.status }}</span></td><td>{{ j.items_processed }}</td><td>{{ j.items_failed }}</td><td>{{ j.started_at }}</td></tr>
+        {% else %}
+        <tr><td colspan="5" class="empty-cell">No job runs recorded yet.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">Recent WhatsApp Messages</h2>
+    <div class="table-wrap" style="box-shadow:none; border:none;">
+      <table>
+        <thead><tr><th>Dir</th><th>Phone</th><th>Type</th><th>Status</th><th>When</th></tr></thead>
+        <tbody>
+        {% for w in wa_messages %}
+        <tr><td>{{ w.direction }}</td><td>{{ w.phone }}</td><td>{{ w.message_type }}</td><td><span class="badge badge-{{ w.status }}">{{ w.status }}</span></td><td>{{ w.created_at }}</td></tr>
+        {% else %}
+        <tr><td colspan="5" class="empty-cell">No WhatsApp messages logged yet.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2 class="card-title">Immutable Audit Logs</h2>
+  <div class="table-wrap" style="box-shadow:none; border:none;">
+    <table>
+      <thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Entity</th><th>Details</th></tr></thead>
+      <tbody>
+      {% for a in audit_logs %}
+      <tr>
+        <td>{{ a.created_at }}</td>
+        <td>{{ a.actor_label }}</td>
+        <td><strong>{{ a.action }}</strong></td>
+        <td>{{ a.entity_type }} #{{ a.entity_id }}</td>
+        <td style="font-size:11.5px; color:var(--muted); max-width:320px; word-break:break-word;">{{ a.details_json }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" class="empty-cell">No audit logs recorded yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
