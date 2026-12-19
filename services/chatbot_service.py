@@ -1,56 +1,60 @@
 """
-Chatbot state machine for hospital WhatsApp appointment booking.
+Deterministic chatbot state machine for hospital WhatsApp appointment booking.
 
 States:
-  start              → show welcome + departments
-  choose_dept        → patient picked dept, show doctors
-  choose_doctor      → patient picked doctor, show dates
-  choose_date        → patient picked date, show slots
-  choose_slot        → patient picked slot, ask for name
-  confirm_name       → patient gave name, book appointment
-  idle               → booking done, handle cancel/status/restart
+  start              -> show welcome + departments
+  choose_dept        -> patient picked dept, show doctors
+  choose_doctor      -> patient picked doctor, show dates
+  choose_date        -> patient picked date, show slots
+  choose_slot        -> patient picked slot, ask for name
+  confirm_name       -> patient gave name, book appointment
+  idle               -> booking done, handle cancel/status/restart
 """
 
+from datetime import datetime
+from db.connection import get_db, normalize_phone
 from services.session_service import get_session, set_session, clear_session
 from services.appointment_service import (
-    get_departments, get_doctors_by_dept, get_available_dates,
-    get_available_slots, book_appointment, cancel_latest_appointment,
-    get_upcoming_appointment
+    get_departments,
+    get_doctors_by_dept,
+    get_available_dates,
+    get_available_slots,
+    book_appointment,
+    cancel_latest_appointment,
+    get_upcoming_appointment,
 )
-from services.ai_service import get_ai_response
 
-# ── Helpers ───────────────────────────────────────────────────
 
 def fmt_date(d: str) -> str:
-    """Convert 2025-06-10 → Tue, 10 Jun"""
-    from datetime import datetime
+    """Convert 2025-06-10 -> Tue, 10 Jun"""
     return datetime.strptime(d, "%Y-%m-%d").strftime("%a, %d %b")
+
 
 def numbered_list(items: list) -> str:
     return "\n".join(f"{i+1}. {item}" for i, item in enumerate(items))
 
-# ── Main Handler ─────────────────────────────────────────────
 
 def handle_message(phone: str, text: str) -> str:
-    text = text.strip().lower()
-    session = get_session(phone)
+    clean_phone = normalize_phone(phone)
+    text_norm = text.strip().lower()
+    session = get_session(clean_phone)
     step = session["step"]
     data = session["temp_data"]
 
     # Global shortcuts — work from any state
-    if text in ("cancel", "cancel appointment"):
-        result = cancel_latest_appointment(phone)
-        clear_session(phone)
+    if text_norm in ("cancel", "cancel appointment"):
+        result = cancel_latest_appointment(clean_phone)
+        clear_session(clean_phone)
         if result["success"]:
             return (
                 f"Your appointment with {result['doctor']} on "
                 f"{fmt_date(result['date'])} at {result['time']} has been cancelled.\n\n"
-                "Type hi to book a new appointment."
+                "Type *hi* to book a new appointment."
             )
-        return f"{result['message']}\n\nType hi to book a new appointment."
+        return f"{result['message']}\n\nType *hi* to book a new appointment."
 
-    if text in ("status", "my appointment", "appointment"):
-        appt = get_upcoming_appointment(phone)
+    if text_norm in ("status", "my appointment", "appointment"):
+        appt = get_upcoming_appointment(clean_phone)
         if appt:
             return (
                 f"*Your Upcoming Appointment*\n\n"
@@ -59,62 +63,54 @@ def handle_message(phone: str, text: str) -> str:
                 f"{fmt_date(appt['appointment_date'])}\n"
                 f"{appt['slot_time']}\n"
                 f"Token No: *{appt['token_number']}*\n\n"
-                "Type cancel to cancel this appointment."
+                "Type *cancel* to cancel this appointment."
             )
-        return "No upcoming appointment found.\n\nType hi to book one."
+        return "No upcoming appointment found.\n\nType *hi* to book one."
 
-    if text in ("hi", "hello", "hey", "book", "start", "menu", "0", "home"):
-        return _step_welcome(phone)
+    if text_norm in ("hi", "hello", "hey", "book", "start", "menu", "0", "home"):
+        return _step_welcome(clean_phone)
 
-    # State machine
-    if step == "start" or step == "idle":
-        return get_ai_response(text)
-
+    # State machine (deterministic V3.0 non-AI fallback)
+    if step in ("start", "idle"):
+        return _step_welcome(clean_phone)
     elif step == "choose_dept":
-        return _step_choose_dept(phone, text, data)
-
+        return _step_choose_dept(clean_phone, text_norm, data)
     elif step == "choose_doctor":
-        return _step_choose_doctor(phone, text, data)
-
+        return _step_choose_doctor(clean_phone, text_norm, data)
     elif step == "choose_date":
-        return _step_choose_date(phone, text, data)
-
+        return _step_choose_date(clean_phone, text_norm, data)
     elif step == "choose_slot":
-        return _step_choose_slot(phone, text, data)
-
+        return _step_choose_slot(clean_phone, text_norm, data)
     elif step == "confirm_name":
-        return _step_confirm_name(phone, text, data)
+        return _step_confirm_name(clean_phone, text.strip(), data)
 
-    return _step_welcome(phone)
+    return _step_welcome(clean_phone)
 
-# ── Step Functions ────────────────────────────────────────────
 
 def _step_welcome(phone: str) -> str:
     depts = get_departments()
     set_session(phone, "choose_dept", {"depts": depts})
     return (
-                "*Welcome to City Hospital*\n"
-                "Book your appointment in seconds!\n\n"
-                "*Select Department:*\n"
-                f"{numbered_list(depts)}\n\n"
-                "_Reply with the number (e.g. 1)_"
-            )
+        "*Welcome to City Hospital*\n"
+        "Book your appointment in seconds!\n\n"
+        "*Select Department:*\n"
+        f"{numbered_list(depts)}\n\n"
+        "_Reply with the number (e.g. 1)_"
+    )
+
 
 def _step_choose_dept(phone: str, text: str, data: dict) -> str:
     depts = data.get("depts", get_departments())
     try:
         idx = int(text) - 1
         assert 0 <= idx < len(depts)
-    except:
-        return (
-            f"Please select an option number (1-{len(depts)}) to continue booking.\n"
-            "If you want to ask a general question, type cancel first."
-        )
+    except (ValueError, AssertionError):
+        return f"Please reply with a number between 1 and {len(depts)}."
 
     dept = depts[idx]
     doctors = get_doctors_by_dept(dept)
     if not doctors:
-        return f"No doctors available in {dept} right now. Type hi to go back."
+        return f"No doctors available in {dept} right now. Type *hi* to go back."
 
     doctor_names = [d["name"] for d in doctors]
     set_session(phone, "choose_doctor", {"dept": dept, "doctors": doctors})
@@ -125,26 +121,24 @@ def _step_choose_dept(phone: str, text: str, data: dict) -> str:
         "_Reply with the number_"
     )
 
+
 def _step_choose_doctor(phone: str, text: str, data: dict) -> str:
     doctors = data.get("doctors", [])
     try:
         idx = int(text) - 1
         assert 0 <= idx < len(doctors)
-    except:
-        return (
-            f"Please select an option number (1-{len(doctors)}) to continue booking.\n"
-            "If you want to ask a general question, type cancel first."
-        )
+    except (ValueError, AssertionError):
+        return f"Please reply with a number between 1 and {len(doctors)}."
 
     doctor = doctors[idx]
     dates = get_available_dates(doctor["id"])
     if not dates:
-        return "No dates available for this doctor. Type hi to go back."
+        return "No dates available for this doctor. Type *hi* to go back."
 
     set_session(phone, "choose_date", {
         "dept": data["dept"],
         "doctor": doctor,
-        "dates": dates
+        "dates": dates,
     })
     date_labels = [fmt_date(d) for d in dates]
     return (
@@ -155,29 +149,27 @@ def _step_choose_doctor(phone: str, text: str, data: dict) -> str:
         "_Reply with the number_"
     )
 
+
 def _step_choose_date(phone: str, text: str, data: dict) -> str:
     dates = data.get("dates", [])
     try:
         idx = int(text) - 1
         assert 0 <= idx < len(dates)
-    except:
-        return (
-            f"Please select an option number (1-{len(dates)}) to continue booking.\n"
-            "If you want to ask a general question, type cancel first."
-        )
+    except (ValueError, AssertionError):
+        return f"Please reply with a number between 1 and {len(dates)}."
 
     chosen_date = dates[idx]
     doctor = data["doctor"]
     slots = get_available_slots(doctor["id"], chosen_date)
 
     if not slots:
-        return "No slots available on this date. Type hi to pick another date."
+        return "No slots available on this date. Type *hi* to pick another date."
 
     set_session(phone, "choose_slot", {
         "dept": data["dept"],
         "doctor": doctor,
         "date": chosen_date,
-        "slots": slots
+        "slots": slots,
     })
     return (
         f"*{fmt_date(chosen_date)}*\n\n"
@@ -186,16 +178,14 @@ def _step_choose_date(phone: str, text: str, data: dict) -> str:
         "_Reply with the number_"
     )
 
+
 def _step_choose_slot(phone: str, text: str, data: dict) -> str:
     slots = data.get("slots", [])
     try:
         idx = int(text) - 1
         assert 0 <= idx < len(slots)
-    except:
-        return (
-            f"Please select an option number (1-{len(slots)}) to continue booking.\n"
-            "If you want to ask a general question, type cancel first."
-        )
+    except (ValueError, AssertionError):
+        return f"Please reply with a number between 1 and {len(slots)}."
 
     chosen_slot = slots[idx]
     data["slot"] = chosen_slot
@@ -205,8 +195,8 @@ def _step_choose_slot(phone: str, text: str, data: dict) -> str:
         "Please reply with your *full name* to confirm the booking."
     )
 
+
 def _step_confirm_name(phone: str, text: str, data: dict) -> str:
-    # Treat any non-number, non-keyword text as the name
     name = text.strip().title()
     if len(name) < 2:
         return "Please enter your full name."
@@ -214,12 +204,11 @@ def _step_confirm_name(phone: str, text: str, data: dict) -> str:
     doctor = data["doctor"]
     chosen_date = data["date"]
 
-    # ── Re-check: block if doctor is on leave for chosen date ──
-    from db.connection import get_db
+    # Re-check: block if doctor is on leave for chosen date
     db = get_db()
     on_leave = db.execute(
         "SELECT id FROM doctor_leaves WHERE doctor_id=? AND leave_date=?",
-        (doctor["id"], chosen_date)
+        (doctor["id"], chosen_date),
     ).fetchone()
     db.close()
 
@@ -228,7 +217,7 @@ def _step_confirm_name(phone: str, text: str, data: dict) -> str:
         return (
             f"Sorry! *{doctor['name']}* is not available on "
             f"*{fmt_date(chosen_date)}* (marked on leave).\n\n"
-            "Type hi to book another date."
+            "Type *hi* to book another date."
         )
 
     result = book_appointment(
@@ -236,13 +225,13 @@ def _step_confirm_name(phone: str, text: str, data: dict) -> str:
         name=name,
         doctor_id=doctor["id"],
         date=chosen_date,
-        slot_time=data["slot"]
+        slot_time=data["slot"],
     )
 
     clear_session(phone)
 
     if not result["success"]:
-        return f"{result['message']}\n\nType hi to try again."
+        return f"{result['message']}\n\nType *hi* to try again."
 
     return (
         f"*Appointment Confirmed!*\n\n"
@@ -253,7 +242,6 @@ def _step_confirm_name(phone: str, text: str, data: dict) -> str:
         f"{result['time']}\n"
         f"Token No: *{result['token']}*\n\n"
         "Please arrive 10 mins early. Bring this token number.\n\n"
-        "Type status to view appointment.\n"
-        "Type cancel to cancel."
+        "Type *status* to view appointment.\n"
+        "Type *cancel* to cancel."
     )
-

@@ -18,6 +18,7 @@
       <div class="login-error">{{ error }}</div>
     {% endif %}
     <form method="POST" action="{{ url_for('admin.login') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="form-group">
         <label for="password">Password</label>
         <input type="password" id="password" name="password" placeholder="Enter admin password" required autofocus>

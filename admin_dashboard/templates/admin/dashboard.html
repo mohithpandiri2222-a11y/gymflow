@@ -61,6 +61,7 @@
         <td>
           {% if a.status == 'booked' %}
           <form method="POST" action="{{ url_for('admin.cancel_appointment', appt_id=a.id) }}" onsubmit="return confirm('Cancel this appointment?')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button class="btn btn-danger-outline btn-sm" style="padding: 4px 10px; font-size: 11px;">✕ Cancel</button>
           </form>
           {% else %}—{% endif %}
@@ -97,6 +98,7 @@
         <td>
           {% if a.status == 'booked' %}
           <form method="POST" action="{{ url_for('admin.cancel_appointment', appt_id=a.id) }}" onsubmit="return confirm('Cancel this appointment?')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button class="btn btn-danger-outline btn-sm" style="padding: 4px 10px; font-size: 11px;">✕ Cancel</button>
           </form>
           {% else %}—{% endif %}

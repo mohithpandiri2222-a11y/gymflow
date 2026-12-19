@@ -54,6 +54,7 @@
         <div style="display:flex; align-items:center; gap: 8px;">
           {% if leave.reason %}<span style="background: #FCEBEB; color: var(--danger); border-radius: 4px; padding: 2px 8px; font-size: 11px; font-weight: 600;">{{ leave.reason }}</span>{% endif %}
           <form method="POST" action="{{ url_for('admin.remove_leave', leave_id=leave.id) }}" onsubmit="return confirm('Remove this leave?')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button title="Remove" style="background:none; border:none; color:var(--text-muted); cursor:pointer;"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
           </form>
         </div>
@@ -66,6 +67,7 @@
 
     <div style="font-size: 12px; font-weight: 600; color: var(--text); margin-top: 28px; margin-bottom: 16px;">Mark Leave</div>
     <form method="POST" action="{{ url_for('admin.mark_leave') }}" style="display:flex; flex-direction:column; gap:16px;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="doctor_id" value="{{ doc.id }}">
       <div style="display:flex; gap:12px;">
         <div style="flex:1;">

@@ -4,13 +4,19 @@ Sends WhatsApp reminder to every patient with an appointment tomorrow.
 Also sends daily summary to admin.
 """
 
+import logging
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+from config import Config
 from db.connection import get_db
 from services.whatsapp_service import send_whatsapp
-from config import Config
-from datetime import datetime, timedelta
+
+logger = logging.getLogger(__name__)
+
 
 def send_appointment_reminders():
-    tomorrow = (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d")
+    tz = ZoneInfo(Config.TIMEZONE)
+    tomorrow = (datetime.now(tz).date() + timedelta(days=1)).strftime("%Y-%m-%d")
     db = get_db()
 
     appointments = db.execute(
@@ -18,7 +24,7 @@ def send_appointment_reminders():
            FROM appointments a
            JOIN doctors d ON a.doctor_id = d.id
            WHERE a.appointment_date = ? AND a.status = 'booked'""",
-        (tomorrow,)
+        (tomorrow,),
     ).fetchall()
 
     count = 0
@@ -31,20 +37,19 @@ def send_appointment_reminders():
             f"{appt['department']}\n"
             f"{appt['slot_time']}\n"
             f"Token No: *{appt['token_number']}*\n\n"
-            "Please arrive 10 mins early. Type cancel to cancel."
+            "Please arrive 10 mins early. Type *cancel* to cancel."
         )
-        send_whatsapp(f"whatsapp:{appt['patient_phone']}", msg)
+        send_whatsapp(appt["patient_phone"], msg)
         count += 1
 
-    # Send summary to admin
     if Config.ADMIN_PHONE:
         summary = (
             f"*Tomorrow's Appointments — {tomorrow}*\n\n"
             f"Total booked: *{count}*\n\n"
         )
         for appt in appointments:
-            summary += f"• {appt['patient_name']} — {appt['doctor_name']} @ {appt['slot_time']}\n"
+            summary += f"- {appt['patient_name']} — {appt['doctor_name']} @ {appt['slot_time']}\n"
         send_whatsapp(Config.ADMIN_PHONE, summary)
 
     db.close()
-    print(f"[Reminder] Sent {count} reminders for {tomorrow}")
+    logger.info("Sent %d reminders for %s", count, tomorrow)

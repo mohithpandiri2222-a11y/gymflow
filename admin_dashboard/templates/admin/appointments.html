@@ -68,9 +68,11 @@
           <div class="action-btns">
             {% if a.status == 'booked' %}
             <form method="POST" action="{{ url_for('admin.cancel_appointment', appt_id=a.id) }}" onsubmit="return confirm('Cancel?')">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button class="btn btn-danger-outline btn-sm">✕ Cancel</button>
             </form>
             <form method="POST" action="{{ url_for('admin.complete_appointment', appt_id=a.id) }}" onsubmit="return confirm('Mark as completed?')">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button class="btn btn-success-outline btn-sm">✓ Done</button>
             </form>
             {% else %}—{% endif %}
