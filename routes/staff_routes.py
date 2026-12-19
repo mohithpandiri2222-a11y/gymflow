@@ -227,12 +227,19 @@ def plans():
 @owner_required
 def plans_create():
     staff = current_staff()
+    try:
+        d_months = int(request.form.get("duration_months") or 0)
+        d_days = int(request.form.get("duration_days") or 0)
+        price = float(request.form.get("price_amount") or 0)
+    except ValueError:
+        flash("Duration and price must be valid numbers.", "error")
+        return redirect(url_for("staff.plans"))
     res = create_plan(
         staff["gym_id"],
         request.form.get("name", ""),
-        int(request.form.get("duration_months") or 0),
-        int(request.form.get("duration_days") or 0),
-        float(request.form.get("price_amount") or 0),
+        d_months,
+        d_days,
+        price,
         request.form.get("description", ""),
         actor=staff,
     )
@@ -244,12 +251,19 @@ def plans_create():
 @owner_required
 def plans_update(plan_id):
     staff = current_staff()
+    try:
+        d_months = int(request.form.get("duration_months") or 0)
+        d_days = int(request.form.get("duration_days") or 0)
+        price = float(request.form.get("price_amount") or 0)
+    except ValueError:
+        flash("Duration and price must be valid numbers.", "error")
+        return redirect(url_for("staff.plans"))
     res = update_plan(
         staff["gym_id"], plan_id,
         request.form.get("name", ""),
-        int(request.form.get("duration_months") or 0),
-        int(request.form.get("duration_days") or 0),
-        float(request.form.get("price_amount") or 0),
+        d_months,
+        d_days,
+        price,
         request.form.get("description", ""),
         actor=staff,
     )

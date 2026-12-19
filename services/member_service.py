@@ -51,6 +51,12 @@ def register_member(
     if not clean_phone or len(clean_phone) < 8:
         return {"success": False, "message": "Valid phone number is required."}
 
+    if dob:
+        try:
+            datetime.strptime(dob.strip(), "%Y-%m-%d")
+        except ValueError:
+            return {"success": False, "message": "Invalid date of birth format (use YYYY-MM-DD)."}
+
     conn = get_db()
     try:
         dup = conn.execute(
@@ -111,6 +117,13 @@ def update_member(gym_id: int, member_id: int, data: dict, actor: dict | None = 
     clean_phone = normalize_phone(data.get("phone"))
     if len(full_name) < 2 or not clean_phone:
         return {"success": False, "message": "Valid full name and phone are required."}
+
+    dob_val = (data.get("dob") or "").strip()
+    if dob_val:
+        try:
+            datetime.strptime(dob_val, "%Y-%m-%d")
+        except ValueError:
+            return {"success": False, "message": "Invalid date of birth format (use YYYY-MM-DD)."}
 
     conn = get_db()
     try:

@@ -288,15 +288,6 @@ CREATE TABLE IF NOT EXISTS notification_logs (
     FOREIGN KEY (message_id) REFERENCES whatsapp_messages(id)
 );
 
-CREATE TABLE IF NOT EXISTS whatsapp_sessions (
-    phone TEXT PRIMARY KEY,
-    gym_id INTEGER NOT NULL,
-    step TEXT NOT NULL DEFAULT 'start',
-    temp_data TEXT NOT NULL DEFAULT '{}',
-    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (gym_id) REFERENCES gyms(id)
-);
-
 CREATE TABLE IF NOT EXISTS job_runs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     gym_id INTEGER NOT NULL,

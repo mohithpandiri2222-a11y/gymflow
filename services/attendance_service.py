@@ -183,14 +183,25 @@ def list_attendance(gym_id: int, start_date: str | None = None, end_date: str | 
     return [dict(r) for r in rows]
 
 
+def _csv_safe(val):
+    if val is None:
+        return ""
+    s = str(val)
+    if s and s[0] in ("=", "@", "\t", "\r"):
+        return "'" + s
+    if s and s[0] in ("+", "-") and not s[1:].replace(" ", "").isdigit():
+        return "'" + s
+    return s
+
+
 def export_attendance_csv(records: list[dict]) -> str:
     out = io.StringIO()
     writer = csv.writer(out)
     writer.writerow(["Attendance ID", "Member ID", "Member Name", "Date", "Time", "Source", "Validation", "Days Remaining", "Scanned By", "Notes"])
     for r in records:
         writer.writerow([
-            r["attendance_code"], r["member_code"], r["member_name"], r["check_in_date"],
-            r["check_in_time"], r["scan_source"], r["validation_status"], r["days_remaining_at_scan"],
-            r.get("scanned_by_name") or "", r.get("notes") or "",
+            _csv_safe(r["attendance_code"]), _csv_safe(r["member_code"]), _csv_safe(r["member_name"]), _csv_safe(r["check_in_date"]),
+            _csv_safe(r["check_in_time"]), _csv_safe(r["scan_source"]), _csv_safe(r["validation_status"]), _csv_safe(r["days_remaining_at_scan"]),
+            _csv_safe(r.get("scanned_by_name") or ""), _csv_safe(r.get("notes") or ""),
         ])
     return out.getvalue()

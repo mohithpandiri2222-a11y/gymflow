@@ -17,7 +17,14 @@ def resolve_date_range(preset: str = "this_month", start_str: str = "", end_str:
     if preset == "this_year":
         return date(today.year, 1, 1).isoformat(), today.isoformat(), "this_year"
     if preset == "custom" and start_str and end_str:
-        return start_str, end_str, "custom"
+        try:
+            s_d = datetime.strptime(start_str, "%Y-%m-%d").date()
+            e_d = datetime.strptime(end_str, "%Y-%m-%d").date()
+            if s_d > e_d:
+                s_d, e_d = e_d, s_d
+            return s_d.isoformat(), e_d.isoformat(), "custom"
+        except ValueError:
+            pass
     # default: this_month
     return today.replace(day=1).isoformat(), today.isoformat(), "this_month"
 

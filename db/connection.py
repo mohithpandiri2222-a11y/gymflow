@@ -70,8 +70,18 @@ def get_default_gym_id(conn: sqlite3.Connection | None = None) -> int:
     return row["id"]
 
 
+_ALLOWED_CODE_TARGETS = {
+    ("members", "member_code"),
+    ("payments", "payment_code"),
+    ("bookings", "booking_code"),
+    ("attendance", "attendance_code"),
+}
+
+
 def next_code(conn: sqlite3.Connection, table: str, column: str, prefix: str, gym_id: int, pad: int = 6) -> str:
     """Generate sequential human-readable code like GF-000001 inside an existing transaction."""
+    if (table, column) not in _ALLOWED_CODE_TARGETS:
+        raise ValueError(f"Unsupported code target: {table}.{column}")
     row = conn.execute(
         f"SELECT COUNT(*) as c, COALESCE(MAX(id), 0) as m FROM {table} WHERE gym_id=?",
         (gym_id,),

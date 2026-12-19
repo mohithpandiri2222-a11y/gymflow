@@ -35,4 +35,7 @@ Every domain table includes `gym_id INTEGER NOT NULL REFERENCES gyms(id)`. In th
 - `HttpOnly`, `SameSite=Lax` session cookies (optional `Secure` in HTTPS production)
 - Non-guessable URL-safe QR tokens (`secrets.token_urlsafe(32)`) — zero PII or DB IDs inside QR codes
 - Immutable `audit_logs` for payments, membership activations/renewals, expired overrides, cancellations, staff/settings changes
+- HTTP security headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`, `Cache-Control: no-store` on `/admin/*` and `/member/*`)
+- CSV formula injection neutralization on all exported reports (`payments`, `bookings`, `attendance`)
+- Allowlist validation on `next_code()` table/column identifiers
 - Optional Twilio webhook signature validation (`TWILIO_VALIDATE_SIGNATURE=true`)

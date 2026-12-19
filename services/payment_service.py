@@ -40,7 +40,16 @@ def record_payment_and_activate(
         return {"success": False, "message": "Payment amount must be greater than zero."}
 
     today = gym_today()
-    pay_date = payment_date_str or today.isoformat()
+    pay_date = (payment_date_str or "").strip() or today.isoformat()
+    try:
+        datetime.strptime(pay_date, "%Y-%m-%d")
+    except ValueError:
+        return {"success": False, "message": "Invalid payment date format (use YYYY-MM-DD)."}
+    if start_date_str:
+        try:
+            datetime.strptime(start_date_str.strip(), "%Y-%m-%d")
+        except ValueError:
+            return {"success": False, "message": "Invalid start date format (use YYYY-MM-DD)."}
     idem_key = (idempotency_key or "").strip() or None
 
     conn = get_db()
@@ -281,14 +290,25 @@ def get_payment_summary(gym_id: int) -> dict:
     }
 
 
+def _csv_safe(val):
+    if val is None:
+        return ""
+    s = str(val)
+    if s and s[0] in ("=", "@", "\t", "\r"):
+        return "'" + s
+    if s and s[0] in ("+", "-") and not s[1:].replace(" ", "").isdigit():
+        return "'" + s
+    return s
+
+
 def export_payments_csv(payments: list[dict]) -> str:
     out = io.StringIO()
     writer = csv.writer(out)
     writer.writerow(["Payment ID", "Member ID", "Member Name", "Plan", "Amount", "Method", "Status", "Reference", "Date", "Recorded By", "Notes"])
     for p in payments:
         writer.writerow([
-            p["payment_code"], p["member_code"], p["member_name"], p.get("plan_name") or "",
-            f"{p['amount']:.2f}", p["payment_method"], p["payment_status"],
-            p.get("reference_no") or "", p["payment_date"], p.get("recorded_by_name") or "", p.get("notes") or "",
+            _csv_safe(p["payment_code"]), _csv_safe(p["member_code"]), _csv_safe(p["member_name"]), _csv_safe(p.get("plan_name") or ""),
+            f"{p['amount']:.2f}", _csv_safe(p["payment_method"]), _csv_safe(p["payment_status"]),
+            _csv_safe(p.get("reference_no") or ""), _csv_safe(p["payment_date"]), _csv_safe(p.get("recorded_by_name") or ""), _csv_safe(p.get("notes") or ""),
         ])
     return out.getvalue()

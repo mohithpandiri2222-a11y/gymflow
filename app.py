@@ -1,6 +1,6 @@
 import logging
 import os
-from flask import Flask, jsonify
+from flask import Flask, jsonify, request
 from config import Config
 from db.connection import init_db, set_db_path
 from jobs.scheduler import start_scheduler
@@ -32,6 +32,15 @@ def create_app(start_bg_scheduler: bool | None = None, db_path: str | None = Non
     application.register_blueprint(public_bp)
     application.register_blueprint(staff_bp)
     application.register_blueprint(webhook_bp)
+
+    @application.after_request
+    def _security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        if request.path.startswith("/admin") or request.path.startswith("/member"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
 
     @application.errorhandler(400)
     def bad_request(err):

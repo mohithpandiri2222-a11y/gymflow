@@ -42,10 +42,18 @@ def list_categories(gym_id: int, enabled_only: bool = False) -> list[dict]:
 
 def update_category(gym_id: int, category_id: int, data: dict, actor: dict) -> dict:
     is_enabled = 1 if data.get("is_enabled") in ("1", "on", "true", True) else 0
-    capacity = max(1, int(data.get("capacity") or 1))
-    slot_duration = max(15, int(data.get("slot_duration_mins") or 60))
+    try:
+        capacity = max(1, int(data.get("capacity") or 1))
+        slot_duration = max(15, int(data.get("slot_duration_mins") or 60))
+    except ValueError:
+        return {"success": False, "message": "Capacity and slot duration must be valid numbers."}
     start_time = (data.get("start_time") or "06:00").strip()
     end_time = (data.get("end_time") or "21:00").strip()
+    try:
+        if datetime.strptime(start_time, "%H:%M") >= datetime.strptime(end_time, "%H:%M"):
+            return {"success": False, "message": "Start time must be before end time."}
+    except ValueError:
+        return {"success": False, "message": "Invalid start or end time format (use HH:MM)."}
     available_days = (data.get("available_days") or "Mon,Tue,Wed,Thu,Fri,Sat").strip()
     conn = get_db()
     conn.execute(
@@ -304,8 +312,17 @@ def create_booking(
         target_date = datetime.strptime(booking_date, "%Y-%m-%d").date()
     except ValueError:
         return {"success": False, "message": "Invalid booking date."}
-    if target_date < gym_today():
+    today = gym_today()
+    if target_date < today:
         return {"success": False, "message": "Cannot book a date in the past."}
+    if start_time:
+        try:
+            datetime.strptime(start_time.strip(), "%H:%M")
+            start_time = start_time.strip()
+        except ValueError:
+            return {"success": False, "message": "Invalid start time format (use HH:MM)."}
+        if target_date == today and start_time <= gym_now().strftime("%H:%M"):
+            return {"success": False, "message": "Cannot book a time slot that has already passed today."}
 
     settings = get_settings(gym_id)
     status = "confirmed" if settings.get("auto_confirm_bookings", 1) else "pending"
@@ -603,14 +620,25 @@ def list_bookings(
     return [dict(r) for r in rows]
 
 
+def _csv_safe(val):
+    if val is None:
+        return ""
+    s = str(val)
+    if s and s[0] in ("=", "@", "\t", "\r"):
+        return "'" + s
+    if s and s[0] in ("+", "-") and not s[1:].replace(" ", "").isdigit():
+        return "'" + s
+    return s
+
+
 def export_bookings_csv(bookings: list[dict]) -> str:
     out = io.StringIO()
     writer = csv.writer(out)
     writer.writerow(["Booking ID", "Member ID", "Customer", "Phone", "Category", "Trainer", "Class", "Date", "Start", "End", "Status", "Notes"])
     for b in bookings:
         writer.writerow([
-            b["booking_code"], b.get("member_code") or "", b["customer_name"], b["phone"],
-            b["category_name"], b.get("trainer_name") or "", b.get("class_title") or "",
-            b["booking_date"], b["start_time"], b["end_time"], b["status"], b.get("notes") or "",
+            _csv_safe(b["booking_code"]), _csv_safe(b.get("member_code") or ""), _csv_safe(b["customer_name"]), _csv_safe(b["phone"]),
+            _csv_safe(b["category_name"]), _csv_safe(b.get("trainer_name") or ""), _csv_safe(b.get("class_title") or ""),
+            _csv_safe(b["booking_date"]), _csv_safe(b["start_time"]), _csv_safe(b["end_time"]), _csv_safe(b["status"]), _csv_safe(b.get("notes") or ""),
         ])
     return out.getvalue()

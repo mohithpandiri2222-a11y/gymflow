@@ -19,7 +19,6 @@ All domain tables include `gym_id` referencing `gyms(id)` with `PRAGMA foreign_k
 | `attendance` | Check-in records (`ATT-000001`) from QR/manual/override | Indexed by (`gym_id`, `check_in_date`), (`member_id`, `checked_in_at`) |
 | `whatsapp_messages` | Inbound/outbound message log + retry state | Indexed by `status`, `phone` |
 | `notification_logs` | Deduplication ledger for reminders & transactional alerts | UNIQUE(`dedupe_key`) |
-| `whatsapp_sessions` | Deterministic WhatsApp conversation state | `phone` PK |
 | `job_runs` | Scheduled background job execution history | Indexed by `job_name`, `started_at` |
 | `audit_logs` | Immutable audit trail of sensitive actions | Indexed by (`gym_id`, `created_at`), `action` |
 

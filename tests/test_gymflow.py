@@ -342,6 +342,149 @@ class GymFlowComprehensiveTests(unittest.TestCase):
         an = get_full_analytics(self.gid, today_s, today_s)
         self.assertEqual(an["range_revenue"], 0.0)
 
+    def test_09_login_rate_limiting_and_member_portal_login(self):
+        from services.auth_service import clear_attempts
+        clear_attempts("staff:127.0.0.1")
+
+        # Invalid password rejected
+        r = self.client.get("/admin/login")
+        csrf = _extract_csrf(r.get_data(as_text=True))
+        bad = self.client.post("/admin/login", data={"email": "owner@gymflow.test", "password": "wrong", "csrf_token": csrf})
+        self.assertEqual(bad.status_code, 200)
+        self.assertIn("Invalid email or password", bad.get_data(as_text=True))
+
+        # Trigger rate limit (12 failed attempts)
+        for _ in range(11):
+            self.client.post("/admin/login", data={"email": "owner@gymflow.test", "password": "wrong", "csrf_token": csrf})
+        limited = self.client.post("/admin/login", data={"email": "owner@gymflow.test", "password": "wrong", "csrf_token": csrf})
+        self.assertEqual(limited.status_code, 429)
+        clear_attempts("staff:127.0.0.1")
+
+        # Member portal login & QR SVG access
+        m = register_member(self.gid, "Kavya Singh", "+919876500050", password="MemberPass123")
+        self.assertTrue(m["success"])
+        mr = self.client.get("/member/login")
+        m_csrf = _extract_csrf(mr.get_data(as_text=True))
+        ml = self.client.post("/member/login", data={"identifier": m["member_code"], "password": "MemberPass123", "csrf_token": m_csrf})
+        self.assertEqual(ml.status_code, 302)
+        portal = self.client.get("/member/")
+        self.assertEqual(portal.status_code, 200)
+        self.assertEqual(portal.headers.get("Cache-Control"), "no-store")
+        qr_res = self.client.get("/member/qr-svg")
+        self.assertEqual(qr_res.status_code, 200)
+        self.assertIn(b"<svg", qr_res.data)
+
+    def test_10_other_payment_overbooking_cutoff_and_trial_session(self):
+        m = register_member(self.gid, "Dev Patel", "+919876500060")
+        monthly = list_plans(self.gid)[0]
+        p_other = record_payment_and_activate(
+            self.gid, m["member_id"], monthly["id"], 1000, "other", 1,
+            reference_no="CHQ-101", notes="=1+1", idempotency_key="idem-other-1", notify_whatsapp=False,
+        )
+        self.assertTrue(p_other["success"])
+
+        # CSV formula injection neutralized
+        from services.payment_service import export_payments_csv, list_payments
+        csv_text = export_payments_csv(list_payments(self.gid))
+        self.assertIn("'=1+1", csv_text)
+
+        # Trial session & open floor overbooking check (set capacity=1)
+        cats = {c["slug"]: c for c in list_categories(self.gid)}
+        future = gym_today() + timedelta(days=3)
+        while future.weekday() == 6:
+            future += timedelta(days=1)
+        f_date = future.isoformat()
+
+        t_res = create_booking(self.gid, "Trial User", "+919876500061", cats["trial_session"]["id"], f_date, "10:00", notify_whatsapp=False)
+        self.assertTrue(t_res["success"])
+
+        conn = get_db()
+        conn.execute("UPDATE booking_categories SET capacity=1 WHERE id=?", (cats["gym_session"]["id"],))
+        conn.commit()
+        conn.close()
+        g1 = create_booking(self.gid, "Guest 1", "+919876500062", cats["gym_session"]["id"], f_date, "11:00", notify_whatsapp=False)
+        g2 = create_booking(self.gid, "Guest 2", "+919876500063", cats["gym_session"]["id"], f_date, "11:00", notify_whatsapp=False)
+        self.assertTrue(g1["success"])
+        self.assertFalse(g2["success"])
+        self.assertIn("capacity", g2["message"].lower())
+
+        # Cancellation cutoff blocks member cancel within cutoff window
+        from db.connection import gym_now
+        now = gym_now()
+        soon_date = now.date().isoformat()
+        soon_time = (now + timedelta(minutes=30)).strftime("%H:%M")
+        conn = get_db()
+        conn.execute(
+            """INSERT INTO bookings (gym_id, booking_code, customer_name, phone, category_id, booking_date, start_time, end_time, status)
+               VALUES (?, 'BK-999999', 'Cutoff User', '+919876500064', ?, ?, ?, '23:59', 'confirmed')""",
+            (self.gid, cats["gym_session"]["id"], soon_date, soon_time),
+        )
+        bid = conn.execute("SELECT id FROM bookings WHERE booking_code='BK-999999'").fetchone()[0]
+        conn.commit()
+        conn.close()
+        cutoff_res = cancel_booking(self.gid, bid, cancelled_by="member", enforce_cutoff=True, notify_whatsapp=False)
+        self.assertFalse(cutoff_res["success"])
+        self.assertIn("hour", cutoff_res["message"].lower())
+
+    def test_11_scanner_api_security_headers_static_and_schema(self):
+        from services.auth_service import clear_attempts
+        clear_attempts("staff:127.0.0.1")
+        # Static assets load
+        self.assertEqual(self.client.get("/static/css/gymflow.css").status_code, 200)
+        self.assertEqual(self.client.get("/static/js/scanner.js").status_code, 200)
+
+        # Security headers & schema check (17 active tables, no whatsapp_sessions)
+        health = self.client.get("/health")
+        self.assertEqual(health.headers.get("X-Content-Type-Options"), "nosniff")
+        self.assertEqual(health.headers.get("X-Frame-Options"), "SAMEORIGIN")
+
+        conn = get_db()
+        tables = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").fetchall()]
+        self.assertEqual(len(tables), 17)
+        self.assertNotIn("whatsapp_sessions", tables)
+        conn.close()
+
+        # Idempotent re-init creates zero duplicate gyms or plans
+        from db.connection import init_db
+        init_db(self.db_path, seed=True)
+        conn = get_db()
+        self.assertEqual(conn.execute("SELECT COUNT(*) FROM gyms").fetchone()[0], 1)
+        self.assertEqual(conn.execute("SELECT COUNT(*) FROM membership_plans").fetchone()[0], 4)
+        self.assertEqual(conn.execute("SELECT COUNT(*) FROM booking_categories").fetchone()[0], 4)
+        conn.close()
+
+        # Manual scanner API endpoint returns days_remaining and EXPIRED on 0 days
+        self._staff_login("owner@gymflow.test", "OwnerPass!123")
+        csrf = _extract_csrf(self.client.get("/admin/members").get_data(as_text=True))
+        m = register_member(self.gid, "Scan Member", "+919876500070")
+        wp = ensure_wallet_pass(self.gid, m["member_id"])
+        monthly = list_plans(self.gid)[0]
+        record_payment_and_activate(self.gid, m["member_id"], monthly["id"], 1000, "cash", 1, notify_whatsapp=False)
+
+        api_res = self.client.post(
+            "/admin/api/scan",
+            json={"qr_token": wp["qr_token"], "scan_source": "manual_token"},
+            headers={"X-CSRF-Token": csrf},
+        )
+        self.assertEqual(api_res.status_code, 200)
+        payload = api_res.get_json()
+        self.assertTrue(payload["attendance_recorded"])
+        self.assertGreater(payload["days_remaining"], 0)
+
+        # Force 0 days remaining -> API returns EXPIRED
+        conn = get_db()
+        conn.execute("UPDATE memberships SET expiry_date=? WHERE member_id=? AND status='active'", (gym_today().isoformat(), m["member_id"]))
+        conn.commit()
+        conn.close()
+        exp_res = self.client.post(
+            "/admin/api/scan",
+            json={"qr_token": wp["qr_token"], "scan_source": "manual_token"},
+            headers={"X-CSRF-Token": csrf},
+        )
+        self.assertEqual(exp_res.get_json()["result"], "expired")
+        self.assertEqual(exp_res.get_json()["status_label"], "EXPIRED")
+        self.assertEqual(exp_res.get_json()["days_remaining"], 0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
