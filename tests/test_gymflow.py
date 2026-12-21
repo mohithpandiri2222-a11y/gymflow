@@ -256,7 +256,7 @@ class GymFlowComprehensiveTests(unittest.TestCase):
         conn.close()
 
         with patch("services.whatsapp_service.is_whatsapp_configured", return_value=True), \
-             patch("services.whatsapp_service.send_whatsapp", return_value=(True, "SM123", "")) as mock_send:
+             patch("services.whatsapp_service.send_whatsapp", return_value=(True, "SM123", "", "")) as mock_send:
             inact1 = run_inactivity_reminders(self.gid)
             self.assertEqual(inact1["sent"], 1)  # Only Member A, NOT Member B!
             inact2 = run_inactivity_reminders(self.gid)

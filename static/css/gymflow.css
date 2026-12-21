@@ -219,8 +219,8 @@ tbody tr:hover { background: #FAFBFD; }
   padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
   text-transform: uppercase; letter-spacing: .03em; white-space: nowrap;
 }
-.badge-active, .badge-confirmed, .badge-success, .badge-sent, .badge-active_visitor { background: var(--success-soft); color: var(--success); }
-.badge-expiring_soon, .badge-pending, .badge-pending_payment, .badge-warning, .badge-inactive_3, .badge-skipped { background: var(--warning-soft); color: var(--warning); }
+.badge-active, .badge-confirmed, .badge-success, .badge-sent, .badge-read, .badge-active_visitor { background: var(--success-soft); color: var(--success); }
+.badge-expiring_soon, .badge-pending, .badge-pending_payment, .badge-warning, .badge-inactive_3, .badge-skipped, .badge-queued { background: var(--warning-soft); color: var(--warning); }
 .badge-expired, .badge-cancelled, .badge-rejected, .badge-failed, .badge-danger, .badge-inactive_14, .badge-expired_override, .badge-none { background: var(--danger-soft); color: var(--danger); }
 .badge-completed, .badge-info, .badge-inactive_7, .badge-never_visited, .badge-delivered { background: var(--info-soft); color: var(--info); }
 

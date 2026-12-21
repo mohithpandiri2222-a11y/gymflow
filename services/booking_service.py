@@ -435,6 +435,15 @@ def create_booking(
         )
         conn.commit()
         cat_name = cat["name"]
+        extra_line = ""
+        if resolved_class_id:
+            c_row = conn.execute("SELECT title FROM classes WHERE id=?", (resolved_class_id,)).fetchone()
+            if c_row:
+                extra_line = f"Class: {c_row['title']}\n"
+        if resolved_trainer_id:
+            t_row = conn.execute("SELECT full_name FROM trainers WHERE id=?", (resolved_trainer_id,)).fetchone()
+            if t_row:
+                extra_line += f"Trainer: {t_row['full_name']}\n"
     except Exception as exc:
         conn.rollback()
         logger.exception("create_booking failed")
@@ -444,15 +453,18 @@ def create_booking(
 
     if notify_whatsapp:
         try:
+            from services.settings_service import get_gym
             from services.whatsapp_service import send_and_log_whatsapp
+            gym_name = get_gym(gym_id).get("name", "GymFlow")
             msg = (
-                f"Booking {status.upper()} — GymFlow\n\n"
+                f"Booking {status.upper()} — {gym_name}\n\n"
                 f"Booking ID: {booking_code}\n"
-                f"Name: {customer_name}\n"
                 f"Category: {cat_name}\n"
+                f"{extra_line}"
                 f"Date: {booking_date}\n"
                 f"Time: {start_time} - {end_time}\n\n"
-                "Note: Bookings do not activate paid memberships. Visit reception for membership payments."
+                f"To cancel (subject to cutoff), reply: CANCEL {booking_code}\n"
+                "Note: Bookings do not activate paid memberships."
             )
             send_and_log_whatsapp(gym_id, clean_phone, msg, member_id=member_id, message_type="booking_confirm")
         except Exception as exc:
@@ -530,13 +542,16 @@ def cancel_booking(
 
     if notify_whatsapp:
         try:
+            from services.settings_service import get_gym
             from services.whatsapp_service import send_and_log_whatsapp
+            gym_name = get_gym(gym_id).get("name", "GymFlow")
             msg = (
-                f"Booking Cancelled — GymFlow\n\n"
+                f"Booking Cancelled — {gym_name}\n\n"
                 f"Booking ID: {b_dict['booking_code']}\n"
                 f"Category: {b_dict['category_name']}\n"
                 f"Date: {b_dict['booking_date']} @ {b_dict['start_time']}\n"
-                f"Cancelled by: {cancelled_by}"
+                f"Cancelled by: {cancelled_by}\n\n"
+                "Reply BOOKINGS anytime to view remaining upcoming bookings."
             )
             send_and_log_whatsapp(gym_id, b_dict["phone"], msg, member_id=b_dict["member_id"], message_type="booking_cancel")
         except Exception as exc:

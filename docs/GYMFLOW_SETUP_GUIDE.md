@@ -59,5 +59,6 @@ python -m unittest tests/test_gymflow.py -v
 ## 8. Database Backup & Security Checklist
 - Regularly back up `gymflow.db` (outside git, encrypted if stored remotely).
 - Rotate any credentials previously exposed before going live.
-- Enable `TWILIO_VALIDATE_SIGNATURE=true` and `FORCE_HTTPS_COOKIES=true` in production.
+- Enable `TWILIO_VALIDATE_SIGNATURE=true`, set `TWILIO_WEBHOOK_URL=https://your-domain.com/whatsapp-webhook`, and enable `FORCE_HTTPS_COOKIES=true` in production.
+- See [GYMFLOW_WHATSAPP_SETUP.md](GYMFLOW_WHATSAPP_SETUP.md) for Twilio Sandbox, `/whatsapp-status` callback, and approved template configuration.
 - For multi-worker or multi-gym SaaS scale, migrate SQLite to PostgreSQL.

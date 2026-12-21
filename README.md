@@ -20,7 +20,11 @@ GymFlow is a deterministic, commercial gym management platform built with Python
   - **Production Google Wallet Pass (requires credentials):** Official `GenericClass` / `GenericObject` RS256 Save-to-Google-Wallet JWT link (`https://pay.google.com/gp/v/save/...`) when Google Cloud Issuer ID, service-account JSON, and optional `cryptography` package are configured.
   - **Reception Scanner:** Browser camera (`BarcodeDetector`) plus manual/USB token entry. Server-side validation rejects expired members by default (owner-enabled override audited), blocks duplicate scans during cooldown, and supports instant QR token rotation.
 - **Retention & Scheduled Reminders:** Actual attendance-based inactivity tracking (`3+`, `7+`, `14+` days; newly registered never-visited members tracked separately), configurable expiry reminders (`7,3,1,0` days), unique `dedupe_key` ledger preventing duplicates, automatic stop on check-in/renewal, and retry queue.
-- **Deterministic WhatsApp Commands:** `STATUS`, `BOOKINGS`, `CANCEL <BK-ID>`, `STOP`, `OPTIN` via Twilio webhook (with optional `X-Twilio-Signature` validation).
+- **Deterministic WhatsApp Integration (Twilio):** Outgoing payment/activation confirmations, expiry reminders (`7,3,1,0` days), attendance-based inactivity reminders (`3,7,14` days, never-visited excluded), booking confirmations/cancellations, TwiML incoming webhook (`/whatsapp-webhook`) with signature check & `MessageSid` dedupe, delivery status callbacks (`/whatsapp-status`), exponential-backoff retries, consent timestamps (`STOP`/`OPTIN`), and admin health/test-send panel.
+- **Running Tests:**
+  ```bash
+  python -m unittest tests/test_gymflow.py tests/test_whatsapp.py -v
+  ```
 - **Owner Dashboard & Analytics:** 16 live DB-backed KPI cards, Chart.js analytics with date-range presets/custom dates, immutable audit logs, scheduled job history, and formula-safe CSV exports.
 
 ---

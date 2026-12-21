@@ -63,6 +63,15 @@ def create_app(start_bg_scheduler: bool | None = None, db_path: str | None = Non
     if should_schedule:
         start_scheduler(application)
 
+    wa_status = Config.whatsapp_config_status()
+    if wa_status["enabled"] and not wa_status["configured"]:
+        logger.warning(
+            "WhatsApp integration NOT CONFIGURED (missing: %s). Outbound messages will be skipped.",
+            ", ".join(wa_status["missing_vars"]),
+        )
+    elif wa_status["configured"] and not wa_status["validate_signature"] and Config.FLASK_ENV == "production":
+        logger.warning("TWILIO_VALIDATE_SIGNATURE is disabled in production. Enable it to protect webhooks.")
+
     return application
 
 

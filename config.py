@@ -40,11 +40,45 @@ class Config:
     OWNER_PASSWORD = os.getenv("OWNER_PASSWORD", "").strip()
 
     # Twilio WhatsApp
+    WHATSAPP_ENABLED = _parse_bool(os.getenv("WHATSAPP_ENABLED"), True)
     TWILIO_SID = os.getenv("TWILIO_ACCOUNT_SID", "").strip()
     TWILIO_TOKEN = os.getenv("TWILIO_AUTH_TOKEN", "").strip()
     TWILIO_FROM = os.getenv("TWILIO_WHATSAPP_FROM", "").strip()
-    TWILIO_VALIDATE_SIGNATURE = _parse_bool(os.getenv("TWILIO_VALIDATE_SIGNATURE"), False)
+    TWILIO_WEBHOOK_URL = os.getenv("TWILIO_WEBHOOK_URL", "").strip().rstrip("/")
+    TWILIO_VALIDATE_SIGNATURE = _parse_bool(os.getenv("TWILIO_VALIDATE_SIGNATURE"), True)
     ADMIN_PHONE = os.getenv("ADMIN_PHONE", "").strip()
+
+    @classmethod
+    def whatsapp_config_status(cls) -> dict:
+        missing = []
+        if not cls.TWILIO_SID or cls.TWILIO_SID.startswith("your_"):
+            missing.append("TWILIO_ACCOUNT_SID")
+        if not cls.TWILIO_TOKEN or cls.TWILIO_TOKEN.startswith("your_"):
+            missing.append("TWILIO_AUTH_TOKEN")
+        if not cls.TWILIO_FROM or "XXXX" in cls.TWILIO_FROM:
+            missing.append("TWILIO_WHATSAPP_FROM")
+        configured = len(missing) == 0
+        sender_raw = cls.TWILIO_FROM.replace("whatsapp:", "").strip() if cls.TWILIO_FROM else ""
+        if len(sender_raw) > 4:
+            sender_masked = f"{'*' * (len(sender_raw) - 4)}{sender_raw[-4:]}"
+        else:
+            sender_masked = sender_raw
+        status_callback_url = ""
+        if cls.TWILIO_WEBHOOK_URL:
+            base = cls.TWILIO_WEBHOOK_URL
+            if base.endswith("/whatsapp-webhook"):
+                base = base[: -len("/whatsapp-webhook")]
+            status_callback_url = f"{base}/whatsapp-status"
+        return {
+            "enabled": cls.WHATSAPP_ENABLED,
+            "configured": configured,
+            "label": "CONFIGURED" if configured else "NOT CONFIGURED",
+            "missing_vars": missing,
+            "sender_masked": sender_masked,
+            "webhook_url": cls.TWILIO_WEBHOOK_URL,
+            "status_callback_url": status_callback_url,
+            "validate_signature": cls.TWILIO_VALIDATE_SIGNATURE,
+        }
 
     # Google Wallet API (official Generic Pass)
     GOOGLE_WALLET_ISSUER_ID = os.getenv("GOOGLE_WALLET_ISSUER_ID", "").strip()

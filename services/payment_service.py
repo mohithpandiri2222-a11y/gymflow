@@ -181,23 +181,44 @@ def record_payment_and_activate(
     except Exception as exc:
         logger.warning("Wallet sync after payment failed for member %d: %s", member_id, exc)
 
-    # Send WhatsApp activation / renewal confirmation (non-fatal)
+    # Send WhatsApp payment confirmation + activation/renewal details (non-fatal, AFTER commit)
     if notify_whatsapp and member["whatsapp_opt_in"]:
         try:
+            from services.settings_service import get_gym
             from services.whatsapp_service import send_and_log_whatsapp
+            gym = get_gym(gym_id)
+            gym_name = gym.get("name", "GymFlow")
+            gym_contact = gym.get("phone") or gym.get("email") or "reception"
+            first_name = (member["full_name"] or "Member").split()[0]
+            remaining_days = max(0, (expiry - today).days)
             event_label = "renewed" if is_renewal else "activated"
-            msg = (
-                f"Hi {member['full_name']}! Your GymFlow membership has been {event_label}.\n\n"
-                f"Member ID: {member['member_code']}\n"
+
+            pay_msg = (
+                f"Payment Confirmed — {gym_name}\n\n"
+                f"Hi {first_name}, thank you for your payment!\n"
+                f"Payment Ref: {pay_code}\n"
+                f"Amount: {gym.get('currency_symbol', '₹')}{amount_val:,.2f}\n"
+                f"Method: {payment_method.upper()}\n"
                 f"Plan: {plan['name']}\n"
-                f"Amount Paid: ₹{amount_val:,.2f} ({payment_method.upper()})\n"
-                f"Valid Until: {expiry.strftime('%d %b %Y')}\n"
-                f"Receipt: {pay_code}"
+                f"Valid Until: {expiry.strftime('%d %b %Y')}"
             )
             send_and_log_whatsapp(
-                gym_id,
-                member["phone"],
-                msg,
+                gym_id, member["phone"], pay_msg,
+                member_id=member_id, message_type="payment_confirmation",
+            )
+
+            act_msg = (
+                f"Hi {first_name}! Your {gym_name} membership has been {event_label}.\n\n"
+                f"Member ID: {member['member_code']}\n"
+                f"Plan: {plan['name']}\n"
+                f"Activation Date: {start.strftime('%d %b %Y')}\n"
+                f"Expiry Date: {expiry.strftime('%d %b %Y')}\n"
+                f"Duration Remaining: {remaining_days} day(s)\n"
+                f"Need help? Contact us: {gym_contact}\n\n"
+                "Reply STATUS anytime to check your membership."
+            )
+            send_and_log_whatsapp(
+                gym_id, member["phone"], act_msg,
                 member_id=member_id,
                 message_type="membership_renew" if is_renewal else "membership_active",
             )

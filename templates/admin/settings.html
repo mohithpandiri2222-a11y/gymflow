@@ -14,7 +14,22 @@
     <div style="display:grid; gap:10px; font-size:13.5px;">
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <span>Twilio WhatsApp API</span>
-        <span class="badge {{ 'badge-success' if wa_configured else 'badge-warning' }}">{{ 'Configured' if wa_configured else 'Not Configured' }}</span>
+        <span class="badge {{ 'badge-success' if wa_health.configured else 'badge-warning' }}">{{ wa_health.label }}</span>
+      </div>
+      {% if wa_health.missing_vars %}
+      <small style="color:var(--danger);">Missing env vars: {{ wa_health.missing_vars|join(', ') }}</small>
+      {% endif %}
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span>Sender Number</span>
+        <span>{{ wa_health.sender_masked or 'Not set' }}</span>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span>Webhook Signature Check</span>
+        <span class="badge {{ 'badge-success' if wa_health.validate_signature else 'badge-warning' }}">{{ 'Enabled' if wa_health.validate_signature else 'Disabled' }}</span>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span>Last Delivery / Last Inbound</span>
+        <small style="color:var(--muted);">{{ wa_health.last_delivered_at or '—' }} / {{ wa_health.last_inbound_at or '—' }}</small>
       </div>
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <span>Google Wallet Pass API</span>
@@ -70,6 +85,33 @@
   </form>
 </div>
 
+<div class="card mb-20">
+  <h2 class="card-title">WhatsApp Delivery Overview &amp; Test Send</h2>
+  <div class="grid-4 mb-20" style="grid-template-columns: repeat(5, minmax(0, 1fr));">
+    <div class="kpi-card"><span class="kpi-label">Total Sent</span><span class="kpi-value">{{ wa_health.total_sent }}</span></div>
+    <div class="kpi-card kpi-emerald"><span class="kpi-label">Delivered / Read</span><span class="kpi-value">{{ wa_health.delivered }}</span><span class="kpi-sub">{{ wa_health.read }} read</span></div>
+    <div class="kpi-card kpi-danger"><span class="kpi-label">Failed</span><span class="kpi-value">{{ wa_health.failed }}</span></div>
+    <div class="kpi-card kpi-warning"><span class="kpi-label">Skipped</span><span class="kpi-value">{{ wa_health.skipped }}</span></div>
+    <div class="kpi-card kpi-info"><span class="kpi-label">Pending</span><span class="kpi-value">{{ wa_health.pending }}</span></div>
+  </div>
+  <form method="POST" action="{{ url_for('staff.settings_whatsapp_test') }}" class="form-grid" style="align-items:flex-end;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field">
+      <label>Test Recipient Phone (E.164)</label>
+      <input type="text" name="test_phone" required placeholder="+919876543210">
+    </div>
+    <div class="field" style="justify-content:center;">
+      <label class="checkbox-row"><input type="checkbox" name="confirm_send" required> I confirm sending a real <strong>[GymFlow TEST]</strong> WhatsApp message.</label>
+    </div>
+    <div class="field" style="justify-content:flex-end;">
+      <button type="submit" class="btn btn-primary" {% if not wa_health.configured %}disabled{% endif %}>Send Test WhatsApp Message</button>
+    </div>
+  </form>
+  {% if not wa_health.configured %}
+  <small style="color:var(--muted); display:block; margin-top:8px;">Configure TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_WHATSAPP_FROM in .env to enable test sending.</small>
+  {% endif %}
+</div>
+
 <div class="grid-2 mb-20">
   <div class="card">
     <h2 class="card-title">Scheduled Job Runs</h2>
@@ -91,12 +133,29 @@
     <h2 class="card-title">Recent WhatsApp Messages</h2>
     <div class="table-wrap" style="box-shadow:none; border:none;">
       <table>
-        <thead><tr><th>Dir</th><th>Phone</th><th>Type</th><th>Status</th><th>When</th></tr></thead>
+        <thead><tr><th>Dir</th><th>Phone</th><th>Type</th><th>Status</th><th>Att.</th><th>Error / SID</th><th>Action</th></tr></thead>
         <tbody>
         {% for w in wa_messages %}
-        <tr><td>{{ w.direction }}</td><td>{{ w.phone }}</td><td>{{ w.message_type }}</td><td><span class="badge badge-{{ w.status }}">{{ w.status }}</span></td><td>{{ w.created_at }}</td></tr>
+        <tr>
+          <td>{{ w.direction }}</td>
+          <td>{{ w.phone }}</td>
+          <td>{{ w.message_type }}</td>
+          <td><span class="badge badge-{{ w.status }}">{{ w.status }}</span></td>
+          <td>{{ w.attempts }}</td>
+          <td style="font-size:11px; color:var(--muted); max-width:200px; word-break:break-word;">
+            {% if w.error_message %}{{ w.error_code }} {{ w.error_message }}{% elif w.provider_sid %}{{ w.provider_sid }}{% else %}—{% endif %}
+          </td>
+          <td>
+            {% if w.direction == 'outbound' and w.status == 'failed' and not w.permanent_failure %}
+            <form method="POST" action="{{ url_for('staff.settings_whatsapp_retry', message_id=w.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-outline btn-sm">Retry</button>
+            </form>
+            {% else %}—{% endif %}
+          </td>
+        </tr>
         {% else %}
-        <tr><td colspan="5" class="empty-cell">No WhatsApp messages logged yet.</td></tr>
+        <tr><td colspan="7" class="empty-cell">No WhatsApp messages logged yet.</td></tr>
         {% endfor %}
         </tbody>
       </table>

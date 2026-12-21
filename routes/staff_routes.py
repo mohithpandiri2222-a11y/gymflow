@@ -36,7 +36,7 @@ from services.payment_service import export_payments_csv, get_payment_summary, l
 from services.reminder_service import list_recent_notifications, list_whatsapp_messages
 from services.settings_service import create_staff, get_gym, get_settings, list_staff, toggle_staff_active, update_gym_details, update_settings
 from services.wallet_service import ensure_wallet_pass, is_google_wallet_configured, render_qr_svg, rotate_qr_token, sync_member_pass
-from services.whatsapp_service import is_whatsapp_configured
+from services.whatsapp_service import get_whatsapp_health, is_whatsapp_configured, retry_message_by_id, send_test_whatsapp
 
 staff_bp = Blueprint("staff", __name__, url_prefix="/admin")
 
@@ -652,18 +652,43 @@ def settings():
     staff = current_staff()
     gid = staff["gym_id"]
     wallet_ready, wallet_reason = is_google_wallet_configured(gid)
+    wa_health = get_whatsapp_health(gid)
     return render_template(
         "admin/settings.html",
         **_ctx(
             "settings",
             wa_configured=is_whatsapp_configured(),
+            wa_health=wa_health,
             wallet_ready=wallet_ready,
             wallet_reason=wallet_reason,
             job_runs=list_job_runs(gid, 30),
             audit_logs=get_audit_logs(gid, 40),
-            wa_messages=list_whatsapp_messages(gid, 30),
+            wa_messages=list_whatsapp_messages(gid, 50),
         ),
     )
+
+
+@staff_bp.route("/settings/whatsapp/test", methods=["POST"])
+@owner_required
+def settings_whatsapp_test():
+    staff = current_staff()
+    confirmed = request.form.get("confirm_send") in ("1", "on", "true")
+    if not confirmed:
+        flash("Please check the confirmation box before sending a test WhatsApp message.", "error")
+        return redirect(url_for("staff.settings"))
+    phone = request.form.get("test_phone", "")
+    res = send_test_whatsapp(staff["gym_id"], phone, actor=staff)
+    flash(res["message"], "success" if res["success"] else "error")
+    return redirect(url_for("staff.settings"))
+
+
+@staff_bp.route("/settings/whatsapp/retry/<int:message_id>", methods=["POST"])
+@owner_required
+def settings_whatsapp_retry(message_id):
+    staff = current_staff()
+    res = retry_message_by_id(staff["gym_id"], message_id, actor=staff)
+    flash(res["message"], "success" if res["success"] else "error")
+    return redirect(url_for("staff.settings"))
 
 
 @staff_bp.route("/settings/gym", methods=["POST"])

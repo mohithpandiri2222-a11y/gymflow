@@ -152,10 +152,25 @@ def run_inactivity_reminders(gym_id: int) -> dict:
             continue
         conn.close()
 
-        body = (
-            f"Hi {m['full_name']}! We noticed you haven't visited {gym.get('name', 'GymFlow')} "
-            f"for {days_since} days. Your fitness journey is waiting for you. Visit us today!"
-        )
+        tier1 = int(settings.get("inactivity_days_tier1", 3))
+        tier2 = int(settings.get("inactivity_days_tier2", 7))
+        tier3 = int(settings.get("inactivity_days_tier3", 14))
+        first_name = (m["full_name"] or "Member").split()[0]
+        if days_since >= tier3:
+            body = (
+                f"Hi {first_name}! It's been {days_since} days since your last workout at "
+                f"{gym.get('name', 'GymFlow')}. Even a quick 20-minute session keeps the momentum alive. We'd love to see you back!"
+            )
+        elif days_since >= tier2:
+            body = (
+                f"Hi {first_name}! We've missed you at {gym.get('name', 'GymFlow')} this week "
+                f"({days_since} days since your last visit). Your goals are waiting — drop in today!"
+            )
+        else:
+            body = (
+                f"Hi {first_name}! We noticed you haven't visited {gym.get('name', 'GymFlow')} "
+                f"for {days_since} days. Your fitness journey is waiting for you. Visit us today!"
+            )
         res = send_and_log_whatsapp(
             gym_id, m["phone"], body, member_id=m["id"], message_type="inactivity_reminder"
         )

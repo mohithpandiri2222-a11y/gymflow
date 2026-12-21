@@ -97,12 +97,105 @@ def next_code(conn: sqlite3.Connection, table: str, column: str, prefix: str, gy
         seq += 1
 
 
+def _migrate_whatsapp_schema(conn: sqlite3.Connection) -> None:
+    """Safely add WhatsApp tracking, consent, and idempotency columns without losing data."""
+    member_cols = {r[1] for r in conn.execute("PRAGMA table_info(members)").fetchall()}
+    if "whatsapp_opt_in_at" not in member_cols:
+        conn.execute("ALTER TABLE members ADD COLUMN whatsapp_opt_in_at DATETIME")
+    if "whatsapp_opt_out_at" not in member_cols:
+        conn.execute("ALTER TABLE members ADD COLUMN whatsapp_opt_out_at DATETIME")
+    if "whatsapp_marketing_opt_in" not in member_cols:
+        conn.execute("ALTER TABLE members ADD COLUMN whatsapp_marketing_opt_in INTEGER NOT NULL DEFAULT 0")
+
+    row = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name='whatsapp_messages'"
+    ).fetchone()
+    if not row:
+        return
+    table_sql = row[0] or ""
+    wa_cols = {r[1] for r in conn.execute("PRAGMA table_info(whatsapp_messages)").fetchall()}
+    needs_rebuild = "'read'" not in table_sql
+
+    if needs_rebuild:
+        conn.execute("PRAGMA foreign_keys = OFF")
+        try:
+            conn.execute("BEGIN")
+            conn.execute(
+                """CREATE TABLE whatsapp_messages_new (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    gym_id INTEGER NOT NULL,
+                    phone TEXT NOT NULL,
+                    member_id INTEGER,
+                    direction TEXT NOT NULL CHECK (direction IN ('inbound', 'outbound')),
+                    message_type TEXT NOT NULL DEFAULT 'general',
+                    body TEXT NOT NULL,
+                    provider_sid TEXT DEFAULT '',
+                    webhook_message_sid TEXT DEFAULT '',
+                    status TEXT NOT NULL DEFAULT 'queued'
+                        CHECK (status IN ('queued', 'sent', 'delivered', 'read', 'failed', 'skipped')),
+                    error_code TEXT DEFAULT '',
+                    error_message TEXT DEFAULT '',
+                    permanent_failure INTEGER NOT NULL DEFAULT 0,
+                    is_promotional INTEGER NOT NULL DEFAULT 0,
+                    template_sid TEXT DEFAULT '',
+                    attempts INTEGER NOT NULL DEFAULT 0,
+                    next_retry_at DATETIME,
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (gym_id) REFERENCES gyms(id),
+                    FOREIGN KEY (member_id) REFERENCES members(id)
+                )"""
+            )
+            conn.execute(
+                """INSERT INTO whatsapp_messages_new (
+                       id, gym_id, phone, member_id, direction, message_type, body,
+                       provider_sid, status, error_message, attempts, next_retry_at,
+                       created_at, updated_at
+                   )
+                   SELECT id, gym_id, phone, member_id, direction, message_type, body,
+                          provider_sid, status, error_message, attempts, next_retry_at,
+                          created_at, created_at
+                   FROM whatsapp_messages"""
+            )
+            conn.execute("DROP TABLE whatsapp_messages")
+            conn.execute("ALTER TABLE whatsapp_messages_new RENAME TO whatsapp_messages")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_wa_status ON whatsapp_messages(status, next_retry_at)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_wa_provider_sid ON whatsapp_messages(provider_sid)")
+            conn.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_wa_webhook_sid ON whatsapp_messages(webhook_message_sid) WHERE webhook_message_sid != ''"
+            )
+            conn.commit()
+            logger.info("Migrated whatsapp_messages table to support 'read', consent, and webhook idempotency")
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.execute("PRAGMA foreign_keys = ON")
+    else:
+        for col, ddl in (
+            ("webhook_message_sid", "TEXT DEFAULT ''"),
+            ("error_code", "TEXT DEFAULT ''"),
+            ("permanent_failure", "INTEGER NOT NULL DEFAULT 0"),
+            ("is_promotional", "INTEGER NOT NULL DEFAULT 0"),
+            ("template_sid", "TEXT DEFAULT ''"),
+            ("updated_at", "DATETIME"),
+        ):
+            if col not in wa_cols:
+                conn.execute(f"ALTER TABLE whatsapp_messages ADD COLUMN {col} {ddl}")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_wa_provider_sid ON whatsapp_messages(provider_sid)")
+        conn.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_wa_webhook_sid ON whatsapp_messages(webhook_message_sid) WHERE webhook_message_sid != ''"
+        )
+        conn.commit()
+
+
 def init_db(db_path: str | None = None, seed: bool = True) -> None:
     target = db_path or get_db_path()
     with open(SCHEMA_PATH, "r", encoding="utf-8") as f:
         sql = f.read()
     conn = get_db(target)
     conn.executescript(sql)
+    _migrate_whatsapp_schema(conn)
     conn.commit()
     conn.close()
 
