@@ -1,5 +1,6 @@
 import json
 import logging
+import os
 import re
 import sqlite3
 from datetime import timedelta
@@ -54,7 +55,18 @@ def _get_client():
     if not is_whatsapp_configured():
         return None
     from twilio.rest import Client
-    _client = Client(Config.TWILIO_SID, Config.TWILIO_TOKEN)
+    proxy_https = os.getenv("https_proxy") or os.getenv("HTTPS_PROXY")
+    proxy_http = os.getenv("http_proxy") or os.getenv("HTTP_PROXY")
+    if proxy_https or proxy_http:
+        from twilio.http.http_client import TwilioHttpClient
+        proxies = {}
+        if proxy_http:
+            proxies["http"] = proxy_http
+        if proxy_https:
+            proxies["https"] = proxy_https
+        _client = Client(Config.TWILIO_SID, Config.TWILIO_TOKEN, http_client=TwilioHttpClient(proxy=proxies))
+    else:
+        _client = Client(Config.TWILIO_SID, Config.TWILIO_TOKEN)
     return _client
 
 
