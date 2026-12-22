@@ -3,92 +3,186 @@
 {% block content %}
 <div class="page-head">
   <div>
-    <h1 class="page-title">Trainers, Classes &amp; Booking Rules</h1>
-    <p class="page-subtitle">Enable or disable booking types and manage trainer availability &amp; group class capacity.</p>
+    <h1 class="page-title">Trainers &amp; Classes</h1>
+    <p class="page-subtitle">Manage your trainers, group classes, and booking hours in one place.</p>
   </div>
 </div>
 
-<div class="card mb-20">
-  <h2 class="card-title">Booking Categories</h2>
-  <div class="grid-2">
-  {% for cat in categories %}
-  <form method="POST" action="{{ url_for('staff.booking_config_category', cat_id=cat.id) }}" style="border:1px solid var(--border); border-radius:8px; padding:14px; background:var(--surface-subtle);">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-      <strong style="color:var(--ink);">{{ cat.name }}</strong>
-      <label class="checkbox-row"><input type="checkbox" name="is_enabled" {% if cat.is_enabled %}checked{% endif %}> Enabled</label>
-    </div>
-    <div class="form-grid">
-      <div class="field"><label>Capacity</label><input type="number" name="capacity" min="1" value="{{ cat.capacity }}"></div>
-      <div class="field"><label>Slot (mins)</label><input type="number" name="slot_duration_mins" min="15" value="{{ cat.slot_duration_mins }}"></div>
-      <div class="field"><label>Start</label><input type="time" name="start_time" value="{{ cat.start_time }}"></div>
-      <div class="field"><label>End</label><input type="time" name="end_time" value="{{ cat.end_time }}"></div>
-      <div class="field" style="grid-column:1 / -1;"><label>Days</label><input name="available_days" value="{{ cat.available_days }}"></div>
-    </div>
-    <button type="submit" class="btn btn-dark btn-sm mt-12">Save Category</button>
-  </form>
-  {% endfor %}
-  </div>
+<!-- Simple Section Tabs -->
+<div class="tabs mb-16" role="tablist">
+  <button type="button" class="tab-btn active" data-tab="trainers" role="tab">Trainers ({{ trainers|length }})</button>
+  <button type="button" class="tab-btn" data-tab="classes" role="tab">Group Classes ({{ classes|length }})</button>
+  <button type="button" class="tab-btn" data-tab="rules" role="tab">Booking Types ({{ categories|length }})</button>
 </div>
 
-<div class="grid-2">
+<!-- TAB 1: TRAINERS -->
+<section class="tab-panel" id="panel-trainers">
   <div class="card">
-    <h2 class="card-title">Trainers</h2>
-    <form method="POST" action="{{ url_for('staff.booking_config_trainer_create') }}" class="form-grid mb-16">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="field"><label>Name *</label><input name="full_name" required></div>
-      <div class="field"><label>Specialty</label><input name="specialty"></div>
-      <div class="field"><label>Phone</label><input name="phone"></div>
-      <div class="field"><label>Days</label><input name="available_days" value="Mon,Tue,Wed,Thu,Fri,Sat"></div>
-      <div class="field"><label>Start</label><input type="time" name="start_time" value="06:00"></div>
-      <div class="field"><label>End</label><input type="time" name="end_time" value="20:00"></div>
-      <div class="field" style="justify-content:flex-end;"><button type="submit" class="btn btn-lime btn-sm" style="height:38px;">+ Add Trainer</button></div>
-    </form>
+    <div class="card-header" style="align-items:center;">
+      <div>
+        <h2 class="card-title">Trainers</h2>
+        <p class="card-desc">Add coaches and toggle availability for personal training bookings.</p>
+      </div>
+      <button type="button" class="btn btn-lime btn-sm" id="toggleAddTrainerBtn">+ Add Trainer</button>
+    </div>
+
+    <div id="addTrainerBox" style="display:none; background:var(--surface-subtle); border:1px solid var(--border); border-radius:8px; padding:16px; margin-bottom:16px;">
+      <form method="POST" action="{{ url_for('staff.booking_config_trainer_create') }}" class="form-grid">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field"><label>Name *</label><input name="full_name" required placeholder="e.g. Arjun Menon"></div>
+        <div class="field"><label>Specialty</label><input name="specialty" placeholder="e.g. Strength & Conditioning"></div>
+        <div class="field"><label>Phone</label><input name="phone" placeholder="+91 ..."></div>
+        <div class="field"><label>Days</label><input name="available_days" value="Mon,Tue,Wed,Thu,Fri,Sat"></div>
+        <div class="field"><label>Start</label><input type="time" name="start_time" value="06:00"></div>
+        <div class="field"><label>End</label><input type="time" name="end_time" value="20:00"></div>
+        <div class="field" style="justify-content:flex-end;">
+          <button type="submit" class="btn btn-dark" style="height:38px;">Save Trainer</button>
+        </div>
+      </form>
+    </div>
+
     <div class="table-wrap table-bare">
       <table>
-        <thead><tr><th>Trainer</th><th>Schedule</th><th>Status</th><th></th></tr></thead>
+        <thead><tr><th>Trainer</th><th>Specialty</th><th>Schedule</th><th>Status</th><th>Action</th></tr></thead>
         <tbody>
         {% for t in trainers %}
         <tr>
-          <td><strong>{{ t.full_name }}</strong><span class="muted-sub">{{ t.specialty }}</span></td>
+          <td><strong>{{ t.full_name }}</strong>{% if t.phone %}<span class="muted-sub tnum">{{ t.phone }}</span>{% endif %}</td>
+          <td>{{ t.specialty or '—' }}</td>
           <td>{{ t.available_days }}<span class="muted-sub tnum">{{ t.start_time }}–{{ t.end_time }}</span></td>
           <td><span class="badge badge-dot {{ 'badge-active' if t.is_active else 'badge-none' }}">{{ 'Active' if t.is_active else 'Off' }}</span></td>
-          <td><form method="POST" action="{{ url_for('staff.booking_config_trainer_toggle', trainer_id=t.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline btn-sm">Toggle</button></form></td>
+          <td>
+            <form method="POST" action="{{ url_for('staff.booking_config_trainer_toggle', trainer_id=t.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-outline btn-sm">{{ 'Turn Off' if t.is_active else 'Turn On' }}</button>
+            </form>
+          </td>
         </tr>
+        {% else %}
+        <tr><td colspan="5" class="empty-cell">No trainers added yet. Click "+ Add Trainer" to create one.</td></tr>
         {% endfor %}
         </tbody>
       </table>
     </div>
   </div>
+</section>
 
+<!-- TAB 2: GROUP CLASSES -->
+<section class="tab-panel" id="panel-classes" style="display:none;">
   <div class="card">
-    <h2 class="card-title">Group Fitness Classes</h2>
-    <form method="POST" action="{{ url_for('staff.booking_config_class_create') }}" class="form-grid mb-16">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="field"><label>Title *</label><input name="title" required></div>
-      <div class="field"><label>Trainer</label><select name="trainer_id"><option value="">Optional</option>{% for t in trainers %}<option value="{{ t.id }}">{{ t.full_name }}</option>{% endfor %}</select></div>
-      <div class="field"><label>Days</label><input name="day_of_week" value="Mon,Wed,Fri"></div>
-      <div class="field"><label>Capacity</label><input type="number" name="capacity" min="1" value="15"></div>
-      <div class="field"><label>Start</label><input type="time" name="start_time" value="07:00"></div>
-      <div class="field"><label>End</label><input type="time" name="end_time" value="08:00"></div>
-      <div class="field" style="justify-content:flex-end;"><button type="submit" class="btn btn-lime btn-sm" style="height:38px;">+ Add Class</button></div>
-    </form>
+    <div class="card-header" style="align-items:center;">
+      <div>
+        <h2 class="card-title">Group Classes</h2>
+        <p class="card-desc">Scheduled group fitness sessions and seat capacity limits.</p>
+      </div>
+      <button type="button" class="btn btn-lime btn-sm" id="toggleAddClassBtn">+ Add Class</button>
+    </div>
+
+    <div id="addClassBox" style="display:none; background:var(--surface-subtle); border:1px solid var(--border); border-radius:8px; padding:16px; margin-bottom:16px;">
+      <form method="POST" action="{{ url_for('staff.booking_config_class_create') }}" class="form-grid">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field"><label>Class Title *</label><input name="title" required placeholder="e.g. Evening HIIT"></div>
+        <div class="field">
+          <label>Trainer</label>
+          <select name="trainer_id">
+            <option value="">Optional</option>
+            {% for t in trainers %}<option value="{{ t.id }}">{{ t.full_name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field"><label>Days</label><input name="day_of_week" value="Mon,Wed,Fri"></div>
+        <div class="field"><label>Capacity</label><input type="number" name="capacity" min="1" value="15"></div>
+        <div class="field"><label>Start</label><input type="time" name="start_time" value="07:00"></div>
+        <div class="field"><label>End</label><input type="time" name="end_time" value="08:00"></div>
+        <div class="field" style="justify-content:flex-end;">
+          <button type="submit" class="btn btn-dark" style="height:38px;">Save Class</button>
+        </div>
+      </form>
+    </div>
+
     <div class="table-wrap table-bare">
       <table>
-        <thead><tr><th>Class</th><th>Schedule</th><th>Cap</th><th>Status</th><th></th></tr></thead>
+        <thead><tr><th>Class</th><th>Trainer</th><th>Schedule</th><th>Capacity</th><th>Status</th><th>Action</th></tr></thead>
         <tbody>
         {% for c in classes %}
         <tr>
-          <td><strong>{{ c.title }}</strong><span class="muted-sub">{{ c.trainer_name or 'No trainer' }}</span></td>
+          <td><strong>{{ c.title }}</strong></td>
+          <td>{{ c.trainer_name or '—' }}</td>
           <td>{{ c.day_of_week }}<span class="muted-sub tnum">{{ c.start_time }}–{{ c.end_time }}</span></td>
-          <td class="tnum">{{ c.capacity }}</td>
+          <td class="tnum">{{ c.capacity }} seats</td>
           <td><span class="badge badge-dot {{ 'badge-active' if c.is_active else 'badge-none' }}">{{ 'Active' if c.is_active else 'Off' }}</span></td>
-          <td><form method="POST" action="{{ url_for('staff.booking_config_class_toggle', class_id=c.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline btn-sm">Toggle</button></form></td>
+          <td>
+            <form method="POST" action="{{ url_for('staff.booking_config_class_toggle', class_id=c.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-outline btn-sm">{{ 'Turn Off' if c.is_active else 'Turn On' }}</button>
+            </form>
+          </td>
         </tr>
+        {% else %}
+        <tr><td colspan="6" class="empty-cell">No group classes added yet. Click "+ Add Class" to create one.</td></tr>
         {% endfor %}
         </tbody>
       </table>
     </div>
   </div>
-</div>
+</section>
+
+<!-- TAB 3: BOOKING TYPES -->
+<section class="tab-panel" id="panel-rules" style="display:none;">
+  <div class="grid-2">
+    {% for cat in categories %}
+    <form method="POST" action="{{ url_for('staff.booking_config_category', cat_id=cat.id) }}" class="card">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <strong style="font-size:15px; color:var(--ink);">{{ cat.name }}</strong>
+        <label class="checkbox-row"><input type="checkbox" name="is_enabled" {% if cat.is_enabled %}checked{% endif %}> Enabled</label>
+      </div>
+      <div class="form-row-2 mb-12">
+        <div class="field"><label>Capacity</label><input type="number" name="capacity" min="1" value="{{ cat.capacity }}"></div>
+        <div class="field"><label>Slot Length (min)</label><input type="number" name="slot_duration_mins" min="15" value="{{ cat.slot_duration_mins }}"></div>
+      </div>
+      <div class="form-row-2 mb-12">
+        <div class="field"><label>Opens</label><input type="time" name="start_time" value="{{ cat.start_time }}"></div>
+        <div class="field"><label>Closes</label><input type="time" name="end_time" value="{{ cat.end_time }}"></div>
+      </div>
+      <div class="field mb-12"><label>Available Days</label><input name="available_days" value="{{ cat.available_days }}"></div>
+      <button type="submit" class="btn btn-dark btn-sm">Save Changes</button>
+    </form>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const btns = document.querySelectorAll('.tab-btn[data-tab]');
+  const panels = document.querySelectorAll('.tab-panel');
+  const KEY = 'gymflow_bc_tab';
+
+  function activate(tab) {
+    const valid = ['trainers', 'classes', 'rules'].includes(tab) ? tab : 'trainers';
+    btns.forEach(b => b.classList.toggle('active', b.dataset.tab === valid));
+    panels.forEach(p => { p.style.display = p.id === 'panel-' + valid ? 'block' : 'none'; });
+    try { sessionStorage.setItem(KEY, valid); } catch (e) {}
+  }
+
+  btns.forEach(b => b.addEventListener('click', () => activate(b.dataset.tab)));
+  let initial = 'trainers';
+  try { initial = sessionStorage.getItem(KEY) || 'trainers'; } catch (e) {}
+  activate(initial);
+
+  function bindToggle(btnId, boxId, openLabel) {
+    const btn = document.getElementById(btnId);
+    const box = document.getElementById(boxId);
+    if (!btn || !box) return;
+    btn.addEventListener('click', () => {
+      const showing = box.style.display !== 'none';
+      box.style.display = showing ? 'none' : 'block';
+      btn.textContent = showing ? openLabel : 'Close';
+    });
+  }
+  bindToggle('toggleAddTrainerBtn', 'addTrainerBox', '+ Add Trainer');
+  bindToggle('toggleAddClassBtn', 'addClassBox', '+ Add Class');
+})();
+</script>
 {% endblock %}
