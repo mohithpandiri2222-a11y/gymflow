@@ -265,7 +265,7 @@ class WhatsAppInteractiveButtonTests(unittest.TestCase):
         lr = self.client.get("/admin/login")
         csrf = _extract_csrf(lr.get_data(as_text=True))
         self.client.post("/admin/login", data={"email": "owner@gymflow.test", "password": "OwnerPass!123", "csrf_token": csrf})
-        sr = self.client.get("/admin/settings")
+        sr = self.client.get("/admin/settings?view=diagnostics")
         self.assertEqual(sr.status_code, 200)
         html = sr.get_data(as_text=True)
         self.assertIn("Interactive Quick Reply Templates", html)
