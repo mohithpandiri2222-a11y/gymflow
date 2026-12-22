@@ -1,8 +1,11 @@
+import hmac
 import logging
-from flask import Blueprint, Response, abort, request
+import os
+from flask import Blueprint, Response, abort, jsonify, request
 from twilio.twiml.messaging_response import MessagingResponse
 from config import Config
 from db.connection import get_default_gym_id, normalize_phone
+from jobs.tasks import job_expiry_reminders, job_inactivity_reminders, job_retry_whatsapp
 from services.member_service import get_member_by_phone
 from services.whatsapp_bot_service import handle_whatsapp_event
 from services.whatsapp_service import (
@@ -133,3 +136,23 @@ def whatsapp_status_callback():
     if sid and status:
         update_delivery_status(sid, status, error_code=error_code, error_message=error_msg)
     return "", 204
+
+
+@webhook_bp.route("/api/jobs/daily", methods=["GET", "POST"])
+def trigger_daily_jobs():
+    """
+    Secret-protected daily reminder trigger for external free schedulers (e.g. cron-job.org).
+    Requires CRON_SECRET env var and matching X-Cron-Secret header or ?key= query param.
+    """
+    expected = os.getenv("CRON_SECRET", "").strip()
+    if not expected:
+        return jsonify({"error": "not_configured", "message": "CRON_SECRET is not set."}), 503
+
+    provided = (request.headers.get("X-Cron-Secret") or request.args.get("key") or "").strip()
+    if not provided or not hmac.compare_digest(provided, expected):
+        return jsonify({"error": "forbidden", "message": "Invalid cron secret."}), 403
+
+    job_expiry_reminders()
+    job_inactivity_reminders()
+    job_retry_whatsapp()
+    return jsonify({"status": "ok", "jobs": ["expiry_reminders", "inactivity_reminders", "whatsapp_retries"]}), 200
