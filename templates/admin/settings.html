@@ -164,7 +164,7 @@
 
 <!-- TAB 1: GENERAL -->
 <section class="settings-panel" id="panel-general">
-  <div class="grid-2" style="grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); align-items:start;">
+  <div class="split-settings">
     <div class="card">
       <h2 class="card-title">Studio Identity</h2>
       <form method="POST" action="{{ url_for('staff.settings_gym') }}" class="form-stack">
@@ -191,7 +191,7 @@
           <div class="field"><label>Expiring Soon Threshold (days)</label><input type="number" name="expiring_soon_days" value="{{ settings.expiring_soon_days }}"></div>
           <div class="field"><label>Expiry Reminder Days (CSV)</label><input name="expiry_reminder_days" value="{{ settings.expiry_reminder_days }}" placeholder="7,3,1,0"></div>
         </div>
-        <div class="form-grid" style="grid-template-columns: repeat(4, minmax(0, 1fr));">
+        <div class="grid-4-compact">
           <div class="field"><label>Inactive T1 (d)</label><input type="number" name="inactivity_days_tier1" value="{{ settings.inactivity_days_tier1 }}"></div>
           <div class="field"><label>Inactive T2 (d)</label><input type="number" name="inactivity_days_tier2" value="{{ settings.inactivity_days_tier2 }}"></div>
           <div class="field"><label>Inactive T3 (d)</label><input type="number" name="inactivity_days_tier3" value="{{ settings.inactivity_days_tier3 }}"></div>
@@ -205,7 +205,7 @@
           <div class="field"><label>Google Wallet Issuer ID</label><input name="wallet_issuer_id" value="{{ settings.wallet_issuer_id or '' }}"></div>
           <div class="field"><label>Google Wallet Class Suffix</label><input name="wallet_class_suffix" value="{{ settings.wallet_class_suffix or 'gymflow_membership_v1' }}"></div>
         </div>
-        <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:10px; padding:12px; background:var(--surface-subtle); border:1px solid var(--border); border-radius:8px;">
+        <div class="checks-grid">
           <label class="checkbox-row"><input type="checkbox" name="auto_confirm_bookings" {% if settings.auto_confirm_bookings %}checked{% endif %}> Auto-Confirm Bookings</label>
           <label class="checkbox-row"><input type="checkbox" name="allow_expired_override" {% if settings.allow_expired_override %}checked{% endif %}> Allow Expired QR Override</label>
           <label class="checkbox-row"><input type="checkbox" name="whatsapp_enabled" {% if settings.whatsapp_enabled %}checked{% endif %}> Enable WhatsApp Messages</label>
