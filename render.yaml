@@ -1,0 +1,62 @@
+services:
+  - type: web
+    name: gymflow
+    runtime: python
+    plan: starter
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --workers 1 --threads 4 --timeout 120 --bind 0.0.0.0:$PORT
+    healthCheckPath: /health
+    disk:
+      name: gymflow-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: FLASK_ENV
+        value: production
+      - key: TIMEZONE
+        value: Asia/Kolkata
+      - key: DATABASE_PATH
+        value: /var/data/gymflow.db
+      - key: ENABLE_SCHEDULER
+        value: "true"
+      - key: WHATSAPP_ENABLED
+        value: "true"
+      - key: TWILIO_VALIDATE_SIGNATURE
+        value: "true"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: GYM_NAME
+        value: GymFlow Fitness Studio
+      - key: GYM_CURRENCY
+        value: "₹"
+      - key: OWNER_EMAIL
+        sync: false
+      - key: OWNER_PASSWORD
+        sync: false
+      - key: GYM_PHONE
+        sync: false
+      - key: GYM_ADDRESS
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_WHATSAPP_FROM
+        sync: false
+      - key: TWILIO_WEBHOOK_URL
+        sync: false
+      - key: TWILIO_CONTENT_SID_MAIN_MENU
+        sync: false
+      - key: TWILIO_CONTENT_SID_MEMBERSHIP
+        sync: false
+      - key: TWILIO_CONTENT_SID_BOOKINGS
+        sync: false
+      - key: TWILIO_CONTENT_SID_MORE_OPTIONS
+        sync: false
+      - key: TWILIO_CONTENT_SID_NOTIFICATIONS
+        sync: false
+      - key: TWILIO_CONTENT_SID_CANCEL_CONFIRM
+        sync: false
