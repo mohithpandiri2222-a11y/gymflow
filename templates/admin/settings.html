@@ -3,90 +3,79 @@
 {% block content %}
 <div class="page-head">
   <div>
-    <h1 class="page-title">Studio Settings &amp; Audit Logs</h1>
-    <p class="page-subtitle">Configure studio details, reception payment rules, WhatsApp, Google Wallet status, scheduled jobs &amp; immutable audit logs.</p>
+    <h1 class="page-title">Settings &amp; Logs</h1>
+    <p class="page-subtitle">Configure studio details, rules, WhatsApp &amp; Google Wallet integrations, jobs, and audit trail.</p>
+  </div>
+  <div class="actions-row">
+    <span class="badge badge-dot {{ 'badge-success' if wa_health.configured else 'badge-warning' }}">WhatsApp: {{ wa_health.label }}</span>
+    <span class="badge badge-dot {{ 'badge-success' if wallet_ready else 'badge-warning' }}">Wallet: {{ 'Ready' if wallet_ready else 'Local QR' }}</span>
   </div>
 </div>
 
-<div class="grid-2 mb-20">
-  <div class="card">
-    <h2 class="card-title">Integration Health</h2>
-    <div class="kv-list">
-      <div class="kv-row">
-        <span class="kv-label">Twilio WhatsApp API</span>
-        <span class="badge badge-dot {{ 'badge-success' if wa_health.configured else 'badge-warning' }}">{{ wa_health.label }}</span>
-      </div>
-      {% if wa_health.missing_vars %}
-      <small style="color:var(--danger-text);">Missing env vars: {{ wa_health.missing_vars|join(', ') }}</small>
-      {% endif %}
-      <div class="kv-row">
-        <span class="kv-label">Sender Number</span>
-        <span class="kv-val mono">{{ wa_health.sender_masked or 'Not set' }}</span>
-      </div>
-      <div class="kv-row">
-        <span class="kv-label">Webhook Signature Check</span>
-        <span class="badge {{ 'badge-success' if wa_health.validate_signature else 'badge-warning' }}">{{ 'Enabled' if wa_health.validate_signature else 'Disabled' }}</span>
-      </div>
-      <div class="kv-row">
-        <span class="kv-label">Last Delivery / Inbound</span>
-        <span class="muted-sub tnum" style="margin:0;">{{ wa_health.last_delivered_at or '—' }} / {{ wa_health.last_inbound_at or '—' }}</span>
-      </div>
-      <div class="kv-row">
-        <span class="kv-label">Google Wallet Pass API</span>
-        <span class="badge {{ 'badge-success' if wallet_ready else 'badge-warning' }}">{{ 'Ready' if wallet_ready else 'Local QR Fallback' }}</span>
-      </div>
-      <small style="color:var(--muted);">{{ wallet_reason }}</small>
-    </div>
-    <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;">
-    <h3 style="font-size:12.5px; font-weight:600; color:var(--ink); margin-bottom:10px;">Run Scheduled Jobs Manually</h3>
-    <div class="actions-row">
-      <form method="POST" action="{{ url_for('staff.settings_run_job', job_name='expiry_reminders') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline btn-sm">Run Expiry Reminders</button></form>
-      <form method="POST" action="{{ url_for('staff.settings_run_job', job_name='inactivity_reminders') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline btn-sm">Run Inactivity Reminders</button></form>
-      <form method="POST" action="{{ url_for('staff.settings_run_job', job_name='whatsapp_retries') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline btn-sm">Retry Failed WA</button></form>
-    </div>
-  </div>
-
-  <div class="card">
-    <h2 class="card-title">Studio Identity</h2>
-    <form method="POST" action="{{ url_for('staff.settings_gym') }}" class="form-grid">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="field"><label>Gym Name</label><input name="name" value="{{ gym.name }}" required></div>
-      <div class="field"><label>Phone</label><input name="phone" value="{{ gym.phone }}"></div>
-      <div class="field"><label>Email</label><input name="email" value="{{ gym.email }}"></div>
-      <div class="field"><label>Currency Symbol</label><input name="currency_symbol" value="{{ gym.currency_symbol }}"></div>
-      <div class="field"><label>Timezone</label><input name="timezone" value="{{ gym.timezone }}"></div>
-      <div class="field"><label>Address</label><input name="address" value="{{ gym.address }}"></div>
-      <div class="field" style="grid-column:1 / -1;"><button type="submit" class="btn btn-dark">Save Gym Details</button></div>
-    </form>
-  </div>
+<!-- Clean Section Tabs -->
+<div class="tabs mb-16" role="tablist">
+  <button type="button" class="tab-btn active" data-tab="general" role="tab">General &amp; Rules</button>
+  <button type="button" class="tab-btn" data-tab="whatsapp" role="tab">WhatsApp &amp; Integrations</button>
+  <button type="button" class="tab-btn" data-tab="logs" role="tab">Jobs &amp; Audit Logs</button>
 </div>
 
-<div class="card mb-20">
-  <h2 class="card-title">Membership, Booking, QR &amp; Reminder Rules</h2>
-  <form method="POST" action="{{ url_for('staff.settings_rules') }}" class="form-grid">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <div class="field"><label>Expiring Soon Threshold (days)</label><input type="number" name="expiring_soon_days" value="{{ settings.expiring_soon_days }}"></div>
-    <div class="field"><label>Expiry Reminder Days (CSV)</label><input name="expiry_reminder_days" value="{{ settings.expiry_reminder_days }}" placeholder="7,3,1,0"></div>
-    <div class="field"><label>Inactivity Tier 1 (days)</label><input type="number" name="inactivity_days_tier1" value="{{ settings.inactivity_days_tier1 }}"></div>
-    <div class="field"><label>Inactivity Tier 2 (days)</label><input type="number" name="inactivity_days_tier2" value="{{ settings.inactivity_days_tier2 }}"></div>
-    <div class="field"><label>Inactivity Tier 3 (days)</label><input type="number" name="inactivity_days_tier3" value="{{ settings.inactivity_days_tier3 }}"></div>
-    <div class="field"><label>Inactivity Repeat Interval (days)</label><input type="number" name="inactivity_repeat_days" value="{{ settings.inactivity_repeat_days }}"></div>
-    <div class="field"><label>QR Cooldown (mins)</label><input type="number" name="qr_scan_cooldown_mins" value="{{ settings.qr_scan_cooldown_mins }}"></div>
-    <div class="field"><label>Booking Cancel Cutoff (hours)</label><input type="number" name="booking_cancel_cutoff_hours" value="{{ settings.booking_cancel_cutoff_hours }}"></div>
-    <div class="field"><label>Google Wallet Issuer ID</label><input name="wallet_issuer_id" value="{{ settings.wallet_issuer_id or '' }}"></div>
-    <div class="field"><label>Google Wallet Class Suffix</label><input name="wallet_class_suffix" value="{{ settings.wallet_class_suffix or 'gymflow_membership_v1' }}"></div>
-    <div class="field" style="justify-content:center; gap:8px;">
-      <label class="checkbox-row"><input type="checkbox" name="auto_confirm_bookings" {% if settings.auto_confirm_bookings %}checked{% endif %}> Auto-Confirm Bookings</label>
-      <label class="checkbox-row"><input type="checkbox" name="allow_expired_override" {% if settings.allow_expired_override %}checked{% endif %}> Allow Expired QR Override</label>
-      <label class="checkbox-row"><input type="checkbox" name="whatsapp_enabled" {% if settings.whatsapp_enabled %}checked{% endif %}> Enable WhatsApp Messages</label>
-      <label class="checkbox-row"><input type="checkbox" name="wallet_enabled" {% if settings.wallet_enabled %}checked{% endif %}> Enable Google Wallet Sync</label>
+<!-- TAB 1: GENERAL & RULES -->
+<section class="settings-panel" id="panel-general">
+  <div class="grid-2 mb-16" style="grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); align-items:start;">
+    <div class="card">
+      <h2 class="card-title">Studio Identity</h2>
+      <form method="POST" action="{{ url_for('staff.settings_gym') }}" class="form-stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field"><label>Gym Name</label><input name="name" value="{{ gym.name }}" required></div>
+        <div class="form-row-2">
+          <div class="field"><label>Phone</label><input name="phone" value="{{ gym.phone }}"></div>
+          <div class="field"><label>Email</label><input name="email" value="{{ gym.email }}"></div>
+        </div>
+        <div class="form-row-2">
+          <div class="field"><label>Currency Symbol</label><input name="currency_symbol" value="{{ gym.currency_symbol }}"></div>
+          <div class="field"><label>Timezone</label><input name="timezone" value="{{ gym.timezone }}"></div>
+        </div>
+        <div class="field"><label>Address</label><input name="address" value="{{ gym.address }}"></div>
+        <div><button type="submit" class="btn btn-dark">Save Gym Details</button></div>
+      </form>
     </div>
-    <div class="field" style="justify-content:flex-end;"><button type="submit" class="btn btn-lime">Save Rules</button></div>
-  </form>
-</div>
 
-<div class="card mb-20">
-  <h2 class="card-title">WhatsApp Delivery Overview &amp; Test Send</h2>
+    <div class="card">
+      <h2 class="card-title">Membership, Booking, QR &amp; Reminder Rules</h2>
+      <form method="POST" action="{{ url_for('staff.settings_rules') }}" class="form-stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-row-2">
+          <div class="field"><label>Expiring Soon Threshold (days)</label><input type="number" name="expiring_soon_days" value="{{ settings.expiring_soon_days }}"></div>
+          <div class="field"><label>Expiry Reminder Days (CSV)</label><input name="expiry_reminder_days" value="{{ settings.expiry_reminder_days }}" placeholder="7,3,1,0"></div>
+        </div>
+        <div class="form-grid" style="grid-template-columns: repeat(4, minmax(0, 1fr));">
+          <div class="field"><label>Inactive T1 (d)</label><input type="number" name="inactivity_days_tier1" value="{{ settings.inactivity_days_tier1 }}"></div>
+          <div class="field"><label>Inactive T2 (d)</label><input type="number" name="inactivity_days_tier2" value="{{ settings.inactivity_days_tier2 }}"></div>
+          <div class="field"><label>Inactive T3 (d)</label><input type="number" name="inactivity_days_tier3" value="{{ settings.inactivity_days_tier3 }}"></div>
+          <div class="field"><label>Repeat Every (d)</label><input type="number" name="inactivity_repeat_days" value="{{ settings.inactivity_repeat_days }}"></div>
+        </div>
+        <div class="form-row-2">
+          <div class="field"><label>QR Cooldown (mins)</label><input type="number" name="qr_scan_cooldown_mins" value="{{ settings.qr_scan_cooldown_mins }}"></div>
+          <div class="field"><label>Booking Cancel Cutoff (hours)</label><input type="number" name="booking_cancel_cutoff_hours" value="{{ settings.booking_cancel_cutoff_hours }}"></div>
+        </div>
+        <div class="form-row-2">
+          <div class="field"><label>Google Wallet Issuer ID</label><input name="wallet_issuer_id" value="{{ settings.wallet_issuer_id or '' }}"></div>
+          <div class="field"><label>Google Wallet Class Suffix</label><input name="wallet_class_suffix" value="{{ settings.wallet_class_suffix or 'gymflow_membership_v1' }}"></div>
+        </div>
+        <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:10px; padding:12px; background:var(--surface-subtle); border:1px solid var(--border); border-radius:8px;">
+          <label class="checkbox-row"><input type="checkbox" name="auto_confirm_bookings" {% if settings.auto_confirm_bookings %}checked{% endif %}> Auto-Confirm Bookings</label>
+          <label class="checkbox-row"><input type="checkbox" name="allow_expired_override" {% if settings.allow_expired_override %}checked{% endif %}> Allow Expired QR Override</label>
+          <label class="checkbox-row"><input type="checkbox" name="whatsapp_enabled" {% if settings.whatsapp_enabled %}checked{% endif %}> Enable WhatsApp Messages</label>
+          <label class="checkbox-row"><input type="checkbox" name="wallet_enabled" {% if settings.wallet_enabled %}checked{% endif %}> Enable Google Wallet Sync</label>
+        </div>
+        <div><button type="submit" class="btn btn-lime">Save Rules</button></div>
+      </form>
+    </div>
+  </div>
+</section>
+
+<!-- TAB 2: WHATSAPP & INTEGRATIONS -->
+<section class="settings-panel" id="panel-whatsapp" style="display:none;">
   <div class="grid-5 mb-16">
     <div class="kpi-card"><span class="kpi-label">Total Sent</span><span class="kpi-value">{{ wa_health.total_sent }}</span></div>
     <div class="kpi-card"><span class="kpi-label">Delivered / Read</span><span class="kpi-value">{{ wa_health.delivered }}</span><span class="kpi-sub">{{ wa_health.read }} read</span></div>
@@ -94,89 +83,105 @@
     <div class="kpi-card kpi-warning"><span class="kpi-label">Skipped</span><span class="kpi-value">{{ wa_health.skipped }}</span></div>
     <div class="kpi-card kpi-info"><span class="kpi-label">Pending</span><span class="kpi-value">{{ wa_health.pending }}</span></div>
   </div>
-  <form method="POST" action="{{ url_for('staff.settings_whatsapp_test') }}" class="form-grid" style="align-items:flex-end;">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <div class="field">
-      <label>Test Recipient Phone (E.164)</label>
-      <input type="text" name="test_phone" required placeholder="+919876543210">
-    </div>
-    <div class="field" style="justify-content:center;">
-      <label class="checkbox-row"><input type="checkbox" name="confirm_send" required> I confirm sending a real <strong>[GymFlow TEST]</strong> WhatsApp message.</label>
-    </div>
-    <div class="field" style="justify-content:flex-end;">
-      <button type="submit" class="btn btn-lime" {% if not wa_health.configured %}disabled{% endif %}>Send Test WhatsApp Message</button>
-    </div>
-  </form>
-  {% if not wa_health.configured %}
-  <small style="color:var(--muted); display:block; margin-top:8px;">Configure TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_WHATSAPP_FROM in .env to enable test sending.</small>
-  {% endif %}
-</div>
 
-<div class="grid-2 mb-20">
-  <div class="card">
-    <div class="card-header">
-      <h2 class="card-title">Interactive Quick Reply Templates</h2>
-      <span class="badge badge-dot {{ 'badge-success' if wa_health.templates_status.all_configured else 'badge-warning' }}">
-        {{ wa_health.templates_status.configured_count }}/{{ wa_health.templates_status.total_count }} Configured
-      </span>
+  <div class="grid-2 mb-16" style="align-items:start;">
+    <div class="card">
+      <h2 class="card-title">Integration Health</h2>
+      <div class="kv-list">
+        <div class="kv-row">
+          <span class="kv-label">Twilio WhatsApp API</span>
+          <span class="badge badge-dot {{ 'badge-success' if wa_health.configured else 'badge-warning' }}">{{ wa_health.label }}</span>
+        </div>
+        {% if wa_health.missing_vars %}
+        <small style="color:var(--danger-text);">Missing env vars: {{ wa_health.missing_vars|join(', ') }}</small>
+        {% endif %}
+        <div class="kv-row">
+          <span class="kv-label">Sender Number</span>
+          <span class="kv-val mono">{{ wa_health.sender_masked or 'Not set' }}</span>
+        </div>
+        <div class="kv-row">
+          <span class="kv-label">Webhook Signature Check</span>
+          <span class="badge {{ 'badge-success' if wa_health.validate_signature else 'badge-warning' }}">{{ 'Enabled' if wa_health.validate_signature else 'Disabled' }}</span>
+        </div>
+        <div class="kv-row">
+          <span class="kv-label">Last Delivery / Inbound</span>
+          <span class="muted-sub tnum" style="margin:0;">{{ wa_health.last_delivered_at or '—' }} / {{ wa_health.last_inbound_at or '—' }}</span>
+        </div>
+        <div class="kv-row">
+          <span class="kv-label">Google Wallet Pass API</span>
+          <span class="badge {{ 'badge-success' if wallet_ready else 'badge-warning' }}">{{ 'Ready' if wallet_ready else 'Local QR Fallback' }}</span>
+        </div>
+        <small style="color:var(--muted);">{{ wallet_reason }}</small>
+      </div>
     </div>
-    <div class="table-wrap table-bare">
-      <table>
-        <thead><tr><th>Menu Screen</th><th>Env Var</th><th>Status</th></tr></thead>
-        <tbody>
-        {% for key, info in wa_health.templates_status.templates.items() %}
-        <tr>
-          <td>{{ key.replace('_', ' ')|title }}</td>
-          <td><code>{{ info.env_var }}</code></td>
-          <td><span class="badge {{ 'badge-success' if info.configured else 'badge-warning' }}">{{ 'Set' if info.configured else 'Missing' }}</span></td>
-        </tr>
-        {% endfor %}
-        </tbody>
-      </table>
+
+    <div class="card">
+      <h2 class="card-title">Send Test WhatsApp Message</h2>
+      <form method="POST" action="{{ url_for('staff.settings_whatsapp_test') }}" class="form-stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+          <label>Test Recipient Phone (E.164)</label>
+          <input type="text" name="test_phone" required placeholder="+919876543210">
+        </div>
+        <label class="checkbox-row"><input type="checkbox" name="confirm_send" required> I confirm sending a real <strong>[GymFlow TEST]</strong> WhatsApp message.</label>
+        <div>
+          <button type="submit" class="btn btn-lime" {% if not wa_health.configured %}disabled{% endif %}>Send Test Message</button>
+        </div>
+      </form>
+      {% if not wa_health.configured %}
+      <small style="color:var(--muted); display:block; margin-top:8px;">Configure TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_WHATSAPP_FROM in .env to enable test sending.</small>
+      {% endif %}
     </div>
-    {% if not wa_health.templates_status.all_configured %}
-    <small style="color:var(--muted); display:block; margin-top:10px;">
-      Run <code>python scripts/create_whatsapp_templates.py</code> once to create these templates via Twilio Content API. Until configured, plain-text TwiML fallback is used.
-    </small>
-    {% endif %}
   </div>
 
-  <div class="card">
-    <h2 class="card-title">Recent Button Interactions (Masked)</h2>
-    <div class="table-wrap table-bare">
-      <table>
-        <thead><tr><th>Phone</th><th>Button ID</th><th>Label</th><th>When</th></tr></thead>
-        <tbody>
-        {% for bi in button_interactions %}
-        <tr>
-          <td class="mono">{{ bi.phone_masked }}</td>
-          <td><code>{{ bi.button_payload }}</code></td>
-          <td>{{ bi.button_text }}</td>
-          <td class="tnum">{{ bi.created_at }}</td>
-        </tr>
-        {% else %}
-        <tr><td colspan="4" class="empty-cell">No button taps recorded yet.</td></tr>
-        {% endfor %}
-        </tbody>
-      </table>
+  <div class="grid-2 mb-16" style="align-items:start;">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Quick Reply Templates</h2>
+        <span class="badge badge-dot {{ 'badge-success' if wa_health.templates_status.all_configured else 'badge-warning' }}">
+          {{ wa_health.templates_status.configured_count }}/{{ wa_health.templates_status.total_count }} Configured
+        </span>
+      </div>
+      <div class="table-wrap table-bare">
+        <table>
+          <thead><tr><th>Menu Screen</th><th>Env Var</th><th>Status</th></tr></thead>
+          <tbody>
+          {% for key, info in wa_health.templates_status.templates.items() %}
+          <tr>
+            <td>{{ key.replace('_', ' ')|title }}</td>
+            <td><code>{{ info.env_var }}</code></td>
+            <td><span class="badge {{ 'badge-success' if info.configured else 'badge-warning' }}">{{ 'Set' if info.configured else 'Missing' }}</span></td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if not wa_health.templates_status.all_configured %}
+      <small style="color:var(--muted); display:block; margin-top:10px;">
+        Run <code>python scripts/create_whatsapp_templates.py</code> once to create these templates via Twilio Content API.
+      </small>
+      {% endif %}
     </div>
-  </div>
-</div>
 
-<div class="grid-2 mb-20">
-  <div class="card">
-    <h2 class="card-title">Scheduled Job Runs</h2>
-    <div class="table-wrap table-bare">
-      <table>
-        <thead><tr><th>Job</th><th>Status</th><th>Processed</th><th>Failed</th><th>Started</th></tr></thead>
-        <tbody>
-        {% for j in job_runs %}
-        <tr><td>{{ j.job_name }}</td><td><span class="badge badge-{{ j.status }}">{{ j.status }}</span></td><td class="tnum">{{ j.items_processed }}</td><td class="tnum">{{ j.items_failed }}</td><td class="tnum">{{ j.started_at }}</td></tr>
-        {% else %}
-        <tr><td colspan="5" class="empty-cell">No job runs recorded yet.</td></tr>
-        {% endfor %}
-        </tbody>
-      </table>
+    <div class="card">
+      <h2 class="card-title">Recent Button Interactions</h2>
+      <div class="table-wrap table-bare">
+        <table>
+          <thead><tr><th>Phone</th><th>Button ID</th><th>Label</th><th>When</th></tr></thead>
+          <tbody>
+          {% for bi in button_interactions %}
+          <tr>
+            <td class="mono">{{ bi.phone_masked }}</td>
+            <td><code>{{ bi.button_payload }}</code></td>
+            <td>{{ bi.button_text }}</td>
+            <td class="tnum">{{ bi.created_at }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="empty-cell">No button taps recorded yet.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
     </div>
   </div>
 
@@ -193,7 +198,7 @@
           <td>{{ w.message_type }}</td>
           <td><span class="badge badge-{{ w.status }}">{{ w.status }}</span></td>
           <td class="tnum">{{ w.attempts }}</td>
-          <td style="font-size:11px; color:var(--muted); max-width:200px; word-break:break-word;">
+          <td style="font-size:11px; color:var(--muted); max-width:240px; word-break:break-word;">
             {% if w.error_message %}{{ w.error_code }} {{ w.error_message }}{% elif w.provider_sid %}<span class="mono">{{ w.provider_sid }}</span>{% else %}—{% endif %}
           </td>
           <td>
@@ -212,27 +217,78 @@
       </table>
     </div>
   </div>
-</div>
+</section>
 
-<div class="card">
-  <h2 class="card-title">System Audit Logs</h2>
-  <div class="table-wrap table-bare">
-    <table>
-      <thead><tr><th>Timestamp</th><th>Actor</th><th>Action</th><th>Entity</th><th>Details</th></tr></thead>
-      <tbody>
-      {% for a in audit_logs %}
-      <tr>
-        <td class="tnum">{{ a.created_at }}</td>
-        <td>{{ a.actor_label }}</td>
-        <td><strong class="mono">{{ a.action }}</strong></td>
-        <td class="mono">{{ a.entity_type }} #{{ a.entity_id }}</td>
-        <td style="font-size:11.5px; color:var(--muted); max-width:320px; word-break:break-word;">{{ a.details_json }}</td>
-      </tr>
-      {% else %}
-      <tr><td colspan="5" class="empty-cell">No audit logs recorded yet.</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
+<!-- TAB 3: JOBS & AUDIT LOGS -->
+<section class="settings-panel" id="panel-logs" style="display:none;">
+  <div class="card mb-16">
+    <div class="card-header" style="align-items:center;">
+      <div>
+        <h2 class="card-title">Scheduled Jobs</h2>
+        <p class="card-desc">Trigger reminders or retry failed WhatsApp deliveries manually.</p>
+      </div>
+      <div class="actions-row">
+        <form method="POST" action="{{ url_for('staff.settings_run_job', job_name='expiry_reminders') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline btn-sm">Run Expiry Reminders</button></form>
+        <form method="POST" action="{{ url_for('staff.settings_run_job', job_name='inactivity_reminders') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline btn-sm">Run Inactivity Reminders</button></form>
+        <form method="POST" action="{{ url_for('staff.settings_run_job', job_name='whatsapp_retries') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-dark btn-sm">Retry Failed WA</button></form>
+      </div>
+    </div>
+    <div class="table-wrap table-bare">
+      <table>
+        <thead><tr><th>Job</th><th>Status</th><th>Processed</th><th>Failed</th><th>Started</th></tr></thead>
+        <tbody>
+        {% for j in job_runs %}
+        <tr><td>{{ j.job_name }}</td><td><span class="badge badge-{{ j.status }}">{{ j.status }}</span></td><td class="tnum">{{ j.items_processed }}</td><td class="tnum">{{ j.items_failed }}</td><td class="tnum">{{ j.started_at }}</td></tr>
+        {% else %}
+        <tr><td colspan="5" class="empty-cell">No job runs recorded yet.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </div>
-</div>
+
+  <div class="card">
+    <h2 class="card-title">System Audit Logs</h2>
+    <div class="table-wrap table-bare">
+      <table>
+        <thead><tr><th>Timestamp</th><th>Actor</th><th>Action</th><th>Entity</th><th>Details</th></tr></thead>
+        <tbody>
+        {% for a in audit_logs %}
+        <tr>
+          <td class="tnum">{{ a.created_at }}</td>
+          <td>{{ a.actor_label }}</td>
+          <td><strong class="mono">{{ a.action }}</strong></td>
+          <td class="mono">{{ a.entity_type }} #{{ a.entity_id }}</td>
+          <td style="font-size:11.5px; color:var(--muted); max-width:360px; word-break:break-word;">{{ a.details_json }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="empty-cell">No audit logs recorded yet.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const btns = document.querySelectorAll('.tab-btn[data-tab]');
+  const panels = document.querySelectorAll('.settings-panel');
+  const KEY = 'gymflow_settings_tab';
+
+  function activate(tab) {
+    const valid = ['general', 'whatsapp', 'logs'].includes(tab) ? tab : 'general';
+    btns.forEach(b => b.classList.toggle('active', b.dataset.tab === valid));
+    panels.forEach(p => { p.style.display = p.id === 'panel-' + valid ? 'block' : 'none'; });
+    try { sessionStorage.setItem(KEY, valid); } catch (e) {}
+  }
+
+  btns.forEach(b => b.addEventListener('click', () => activate(b.dataset.tab)));
+  let initial = 'general';
+  try { initial = sessionStorage.getItem(KEY) || 'general'; } catch (e) {}
+  activate(initial);
+})();
+</script>
 {% endblock %}
