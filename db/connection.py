@@ -204,6 +204,38 @@ def _migrate_whatsapp_schema(conn: sqlite3.Connection) -> None:
     conn.commit()
 
 
+def _migrate_membership_payment_columns(conn: sqlite3.Connection) -> None:
+    """Safely add plan_price_snapshot and amount_paid to memberships and backfill accurately."""
+    ms_cols = {r[1] for r in conn.execute("PRAGMA table_info(memberships)").fetchall()}
+    added = False
+    if "plan_price_snapshot" not in ms_cols:
+        conn.execute("ALTER TABLE memberships ADD COLUMN plan_price_snapshot REAL NOT NULL DEFAULT 0")
+        added = True
+    if "amount_paid" not in ms_cols:
+        conn.execute("ALTER TABLE memberships ADD COLUMN amount_paid REAL NOT NULL DEFAULT 0")
+        added = True
+    if added:
+        # Backfill authoritative plan price snapshot & exact confirmed payments sum
+        conn.execute(
+            """UPDATE memberships
+               SET plan_price_snapshot = COALESCE(
+                   (SELECT mp.price_amount FROM membership_plans mp WHERE mp.id = memberships.plan_id),
+                   0
+               )
+               WHERE plan_price_snapshot = 0"""
+        )
+        conn.execute(
+            """UPDATE memberships
+               SET amount_paid = COALESCE(
+                   (SELECT ROUND(SUM(p.amount), 2) FROM payments p
+                    WHERE p.membership_id = memberships.id AND p.payment_status = 'confirmed'),
+                   0
+               )"""
+        )
+        conn.commit()
+        logger.info("Migrated memberships table with plan_price_snapshot and amount_paid")
+
+
 def init_db(db_path: str | None = None, seed: bool = True) -> None:
     target = db_path or get_db_path()
     with open(SCHEMA_PATH, "r", encoding="utf-8") as f:
@@ -211,6 +243,7 @@ def init_db(db_path: str | None = None, seed: bool = True) -> None:
     conn = get_db(target)
     conn.executescript(sql)
     _migrate_whatsapp_schema(conn)
+    _migrate_membership_payment_columns(conn)
     conn.commit()
     conn.close()
 

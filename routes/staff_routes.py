@@ -32,7 +32,7 @@ from services.booking_service import (
 )
 from services.member_service import get_full_member_profile, list_members, register_member, update_member
 from services.membership_service import assign_pending_membership, create_plan, list_plans, toggle_plan_active, update_plan
-from services.payment_service import export_payments_csv, get_payment_summary, list_payments, record_payment_and_activate
+from services.payment_service import export_payments_csv, get_member_payment_progress, get_payment_summary, list_payments, record_payment_and_activate
 from services.reminder_service import list_recent_notifications, list_whatsapp_messages
 from services.settings_service import create_staff, get_gym, get_settings, list_staff, toggle_staff_active, update_gym_details, update_settings
 from services.wallet_service import ensure_wallet_pass, is_google_wallet_configured, render_qr_svg, rotate_qr_token, sync_member_pass
@@ -312,6 +312,20 @@ def payments():
     )
 
 
+@staff_bp.route("/api/member-plan-progress")
+@staff_required
+def api_member_plan_progress():
+    staff = current_staff()
+    mid = request.args.get("member_id", "")
+    pid = request.args.get("plan_id", "")
+    if not mid.isdigit() or not pid.isdigit():
+        return jsonify({"error": "invalid_params"}), 400
+    prog = get_member_payment_progress(staff["gym_id"], int(mid), int(pid))
+    if not prog:
+        return jsonify({"error": "not_found"}), 404
+    return jsonify(prog)
+
+
 @staff_bp.route("/payments/record", methods=["POST"])
 @staff_required
 def record_payment():
@@ -523,7 +537,7 @@ def api_scan():
         override_expired=override,
         override_reason=reason,
     )
-    status_code = 200 if result.get("success") or result.get("result") in ("expired", "invalid_qr", "revoked_qr") else 400
+    status_code = 200 if result.get("success") or result.get("result") in ("expired", "pending_payment", "invalid_qr", "revoked_qr") else 400
     return jsonify(result), status_code
 
 

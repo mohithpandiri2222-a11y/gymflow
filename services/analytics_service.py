@@ -77,7 +77,12 @@ def get_dashboard_kpis(gym_id: int) -> dict:
         (gym_id, f"{year_prefix}%"),
     ).fetchone()[0]
     pending_payments = conn.execute(
-        "SELECT COUNT(*) FROM payments WHERE gym_id=? AND payment_status='pending'", (gym_id,)
+        "SELECT COUNT(*) FROM memberships WHERE gym_id=? AND status='pending_payment'", (gym_id,)
+    ).fetchone()[0]
+    outstanding_balance = conn.execute(
+        """SELECT COALESCE(SUM(MAX(0, plan_price_snapshot - amount_paid)), 0)
+           FROM memberships WHERE gym_id=? AND status='pending_payment'""",
+        (gym_id,),
     ).fetchone()[0]
     today_attendance = conn.execute(
         "SELECT COUNT(*) FROM attendance WHERE gym_id=? AND check_in_date=?", (gym_id, today_s)
@@ -105,6 +110,7 @@ def get_dashboard_kpis(gym_id: int) -> dict:
         "never_visited": never_visited,
         "expiring_soon": expiring_soon,
         "pending_payments": pending_payments,
+        "outstanding_balance": round(float(outstanding_balance), 2),
     }
 
 

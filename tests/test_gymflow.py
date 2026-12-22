@@ -102,7 +102,7 @@ class GymFlowComprehensiveTests(unittest.TestCase):
         pend = assign_pending_membership(self.gid, m["member_id"], monthly["id"])
         self.assertTrue(pend["success"])
         prof = get_full_member_profile(self.gid, m["member_id"])
-        self.assertEqual(prof["membership_status"], "none")
+        self.assertEqual(prof["membership_status"], "pending_payment")
         self.assertEqual(get_dashboard_kpis(self.gid)["total_revenue"], 0.0)
 
         # Record Cash payment -> activates membership

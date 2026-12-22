@@ -95,6 +95,8 @@ CREATE TABLE IF NOT EXISTS memberships (
     plan_id INTEGER NOT NULL,
     start_date TEXT NOT NULL,
     expiry_date TEXT NOT NULL,
+    plan_price_snapshot REAL NOT NULL DEFAULT 0,
+    amount_paid REAL NOT NULL DEFAULT 0,
     status TEXT NOT NULL DEFAULT 'pending_payment'
         CHECK (status IN ('pending_payment', 'active', 'superseded', 'cancelled')),
     activated_by INTEGER,

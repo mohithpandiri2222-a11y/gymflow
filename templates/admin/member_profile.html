@@ -16,6 +16,12 @@
   <!-- Membership & Offline Payment Recording -->
   <div class="card" style="grid-column: span 2;">
     <h2 class="card-title">Membership & Offline Payment (Reception)</h2>
+    {% if member.pending_balance_due > 0 %}
+    <div class="flash flash-error mb-20">
+      <strong>PENDING PAYMENT:</strong> {{ member.pending_plan_name }} — Paid {{ gym.currency_symbol }}{{ "%.2f"|format(member.pending_amount_paid or 0) }} / {{ gym.currency_symbol }}{{ "%.2f"|format(member.pending_plan_price or 0) }}.
+      <strong>Balance Due: {{ gym.currency_symbol }}{{ "%.2f"|format(member.pending_balance_due) }}</strong>. Membership will activate only once paid in full.
+    </div>
+    {% endif %}
     <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:12px; background:#F8FAFC; padding:14px; border-radius:10px; border:1px solid var(--border); margin-bottom:18px;">
       <div><small style="color:var(--muted);display:block;">Current Plan</small><strong>{{ member.plan_name or 'None' }}</strong></div>
       <div><small style="color:var(--muted);display:block;">Expiry Date</small><strong>{{ member.expiry_date or '—' }}</strong></div>
@@ -52,9 +58,10 @@
         <div class="field"><label>Notes</label><input type="text" name="notes" placeholder="Optional note"></div>
       </div>
       <div class="mt-16" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-        <button type="submit" class="btn btn-success">Confirm Payment & Activate / Renew</button>
-        <small style="color:var(--muted);">Duplicate submit protection active. Paid days carry forward on early renewal.</small>
+        <button type="submit" class="btn btn-success">Record Payment</button>
+        <small style="color:var(--muted);">Full plan price required for activation. Partial payments accumulate without restarting duration.</small>
       </div>
+      <div id="profilePayBreakdown" style="display:none; margin-top:12px; padding:10px 12px; border-radius:8px; border:1px solid var(--border); background:#F8FAFC; font-size:12.5px;"></div>
     </form>
   </div>
 
@@ -172,11 +179,36 @@
 <script>
 const sel = document.getElementById('planSelect');
 const amt = document.getElementById('amountInput');
+const box = document.getElementById('profilePayBreakdown');
+const memberId = {{ member.id }};
+const curr = {{ gym.currency_symbol | tojson }};
+let prog = null;
+
+function renderProg() {
+  if (!prog || !box) { if (box) box.style.display = 'none'; return; }
+  const add = Math.max(0, parseFloat(amt.value) || 0);
+  const total = +(prog.previously_paid + add).toFixed(2);
+  const bal = +Math.max(0, prog.plan_price - total).toFixed(2);
+  const full = total >= prog.plan_price;
+  box.style.display = 'block';
+  box.innerHTML =
+    `<strong>${prog.plan_name}:</strong> Price ${curr}${prog.plan_price.toFixed(2)} · ` +
+    `Previously Paid ${curr}${prog.previously_paid.toFixed(2)} · ` +
+    `Total Paid ${curr}${total.toFixed(2)} · ` +
+    `Balance Due ${curr}${bal.toFixed(2)} · ` +
+    `<span class="badge ${full ? 'badge-active' : 'badge-warning'}">${full ? 'WILL ACTIVATE' : 'PENDING PAYMENT'}</span>`;
+}
+
 if (sel && amt) {
-  sel.addEventListener('change', () => {
-    const opt = sel.options[sel.selectedIndex];
-    if (opt && opt.dataset.price) amt.value = opt.dataset.price;
+  sel.addEventListener('change', async () => {
+    if (!sel.value) { prog = null; renderProg(); return; }
+    const r = await fetch(`/admin/api/member-plan-progress?member_id=${memberId}&plan_id=${sel.value}`);
+    if (!r.ok) { prog = null; renderProg(); return; }
+    prog = await r.json();
+    amt.value = prog.balance_due > 0 ? prog.balance_due : prog.plan_price;
+    renderProg();
   });
+  amt.addEventListener('input', renderProg);
 }
 </script>
 {% endblock %}

@@ -50,12 +50,75 @@ def scan_qr_and_record_attendance(
 
         member_id = pass_row["member_id"]
         ms = conn.execute(
-            """SELECT ms.*, mp.name as plan_name
+            """SELECT ms.*, mp.name as plan_name,
+                      COALESCE(NULLIF(ms.plan_price_snapshot, 0), mp.price_amount) as required_price
                FROM memberships ms JOIN membership_plans mp ON ms.plan_id = mp.id
                WHERE ms.gym_id=? AND ms.member_id=? AND ms.status='active'
                ORDER BY ms.expiry_date DESC, ms.id DESC LIMIT 1""",
             (gym_id, member_id),
         ).fetchone()
+
+        # Check for unpaid / partially paid pending_payment membership
+        pending_ms = conn.execute(
+            """SELECT ms.*, mp.name as plan_name,
+                      COALESCE(NULLIF(ms.plan_price_snapshot, 0), mp.price_amount) as required_price
+               FROM memberships ms JOIN membership_plans mp ON ms.plan_id = mp.id
+               WHERE ms.gym_id=? AND ms.member_id=? AND ms.status='pending_payment'
+               ORDER BY ms.id DESC LIMIT 1""",
+            (gym_id, member_id),
+        ).fetchone()
+
+        # Defense-in-depth: block attendance if active row is actually underpaid!
+        if ms:
+            paid_sum = round(float(conn.execute(
+                "SELECT COALESCE(SUM(amount), 0) FROM payments WHERE gym_id=? AND membership_id=? AND payment_status='confirmed'",
+                (gym_id, ms["id"]),
+            ).fetchone()[0]), 2)
+            req_price = round(float(ms["required_price"] or 0), 2)
+            if req_price > 0 and paid_sum < req_price:
+                conn.rollback()
+                bal = round(req_price - paid_sum, 2)
+                return {
+                    "member_id": member_id,
+                    "member_code": pass_row["member_code"],
+                    "member_name": pass_row["full_name"],
+                    "plan_name": ms["plan_name"],
+                    "expiry_date": ms["expiry_date"],
+                    "days_remaining": 0,
+                    "membership_status": "pending_payment",
+                    "status_label": "PENDING PAYMENT",
+                    "balance_due": bal,
+                    "success": False,
+                    "result": "pending_payment",
+                    "attendance_recorded": False,
+                    "can_override": False,
+                    "message": f"Membership is PENDING PAYMENT (Paid ₹{paid_sum:,.2f} / ₹{req_price:,.2f}, Balance Due: ₹{bal:,.2f}). Attendance NOT recorded.",
+                }
+
+        if not ms and pending_ms:
+            paid_sum = round(float(conn.execute(
+                "SELECT COALESCE(SUM(amount), 0) FROM payments WHERE gym_id=? AND membership_id=? AND payment_status='confirmed'",
+                (gym_id, pending_ms["id"]),
+            ).fetchone()[0]), 2)
+            req_price = round(float(pending_ms["required_price"] or 0), 2)
+            bal = round(max(0.0, req_price - paid_sum), 2)
+            conn.rollback()
+            return {
+                "member_id": member_id,
+                "member_code": pass_row["member_code"],
+                "member_name": pass_row["full_name"],
+                "plan_name": pending_ms["plan_name"],
+                "expiry_date": "N/A",
+                "days_remaining": 0,
+                "membership_status": "pending_payment",
+                "status_label": "PENDING PAYMENT",
+                "balance_due": bal,
+                "success": False,
+                "result": "pending_payment",
+                "attendance_recorded": False,
+                "can_override": False,
+                "message": f"Membership is PENDING PAYMENT (Paid ₹{paid_sum:,.2f} / ₹{req_price:,.2f}, Balance Due: ₹{bal:,.2f}). Attendance NOT recorded.",
+            }
 
         expiry_date_str = ms["expiry_date"] if ms else None
         plan_name = ms["plan_name"] if ms else "No Active Plan"

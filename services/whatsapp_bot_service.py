@@ -228,6 +228,18 @@ def _membership_response(gym_id: int, gym_name: str, member: dict | None) -> dic
         )
         return _response(text, template_key="membership_result", content_var1=_sanitize_twilio_var(text))
     status = member["membership_status"]
+    if status == "pending_payment":
+        text = (
+            f"Your Membership Details\n\n"
+            f"Name: {member['full_name']}\n"
+            f"Member ID: {member['member_code']}\n"
+            f"Plan: {member.get('pending_plan_name') or member.get('plan_name') or 'N/A'}\n"
+            f"Status: PENDING PAYMENT\n"
+            f"Paid: ₹{float(member.get('pending_amount_paid') or 0):,.2f} / ₹{float(member.get('pending_plan_price') or 0):,.2f}\n"
+            f"Balance Due: ₹{float(member.get('pending_balance_due') or 0):,.2f}\n\n"
+            "Please visit reception to complete payment and activate your membership."
+        )
+        return _response(text, template_key="membership_result", content_var1=_sanitize_twilio_var(text))
     if status == "none":
         text = (
             f"Your Membership Details\n\n"

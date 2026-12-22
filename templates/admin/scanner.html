@@ -73,5 +73,6 @@
 {% endblock %}
 {% block scripts %}
 <script>window.GYMFLOW_CSRF = "{{ csrf_token() }}";</script>
+<script src="{{ url_for('static', filename='js/jsQR.min.js') }}"></script>
 <script src="{{ url_for('static', filename='js/scanner.js') }}"></script>
 {% endblock %}

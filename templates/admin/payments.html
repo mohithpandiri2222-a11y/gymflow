@@ -9,11 +9,12 @@
   <a href="{{ url_for('staff.payments_export', **filters) }}" class="btn btn-outline">Export CSV</a>
 </div>
 
-<div class="grid-4 mb-20">
+<div class="grid-4 mb-20" style="grid-template-columns: repeat(5, minmax(0, 1fr));">
   <div class="kpi-card kpi-emerald"><span class="kpi-label">Today</span><span class="kpi-value">{{ gym.currency_symbol }}{{ "%.0f"|format(summary.daily) }}</span></div>
   <div class="kpi-card kpi-emerald"><span class="kpi-label">This Month</span><span class="kpi-value">{{ gym.currency_symbol }}{{ "%.0f"|format(summary.monthly) }}</span></div>
   <div class="kpi-card kpi-emerald"><span class="kpi-label">This Year</span><span class="kpi-value">{{ gym.currency_symbol }}{{ "%.0f"|format(summary.yearly) }}</span></div>
   <div class="kpi-card"><span class="kpi-label">All-Time Confirmed</span><span class="kpi-value">{{ gym.currency_symbol }}{{ "%.0f"|format(summary.total) }}</span></div>
+  <div class="kpi-card kpi-warning"><span class="kpi-label">Balance Due</span><span class="kpi-value">{{ gym.currency_symbol }}{{ "%.0f"|format(summary.outstanding_balance) }}</span><span class="kpi-sub">{{ summary.pending_count }} pending</span></div>
 </div>
 
 <div class="card mb-20">
@@ -24,10 +25,10 @@
     <input type="hidden" name="redirect_to" value="{{ url_for('staff.payments') }}">
     <div class="field">
       <label>Member *</label>
-      <select name="member_id" required>
+      <select name="member_id" id="payMemberSel" required>
         <option value="">Select member...</option>
         {% for m in members_list %}
-        <option value="{{ m.id }}">{{ m.member_code }} — {{ m.full_name }}</option>
+        <option value="{{ m.id }}">{{ m.member_code }} — {{ m.full_name }}{% if m.pending_balance_due > 0 %} (Due: {{ gym.currency_symbol }}{{ "%.0f"|format(m.pending_balance_due) }}){% endif %}</option>
         {% endfor %}
       </select>
     </div>
@@ -40,7 +41,7 @@
         {% endfor %}
       </select>
     </div>
-    <div class="field"><label>Amount ({{ gym.currency_symbol }}) *</label><input type="number" step="0.01" min="1" name="amount" id="payAmtInput" required></div>
+    <div class="field"><label>Amount Received ({{ gym.currency_symbol }}) *</label><input type="number" step="0.01" min="0.01" name="amount" id="payAmtInput" required></div>
     <div class="field">
       <label>Method *</label>
       <select name="payment_method" required>
@@ -52,8 +53,9 @@
     <div class="field"><label>Date</label><input type="date" name="payment_date" value="{{ today }}"></div>
     <div class="field"><label>Reference #</label><input name="reference_no" placeholder="UPI txn / receipt #"></div>
     <div class="field"><label>Notes</label><input name="notes" placeholder="Optional"></div>
-    <div class="field" style="justify-content:flex-end;"><button type="submit" class="btn btn-success">Confirm Payment</button></div>
+    <div class="field" style="justify-content:flex-end;"><button type="submit" class="btn btn-success">Record Payment</button></div>
   </form>
+  <div id="payBreakdown" style="display:none; margin-top:14px; padding:12px 14px; border-radius:10px; border:1px solid var(--border); background:#F8FAFC; font-size:13px;"></div>
 </div>
 
 <form method="GET" action="{{ url_for('staff.payments') }}" class="filter-bar">
@@ -98,13 +100,49 @@
 {% endblock %}
 {% block scripts %}
 <script>
+const curr = {{ gym.currency_symbol | tojson }};
+const mSel = document.getElementById('payMemberSel');
 const pSel = document.getElementById('payPlanSel');
 const pAmt = document.getElementById('payAmtInput');
-if (pSel && pAmt) {
-  pSel.addEventListener('change', () => {
-    const opt = pSel.options[pSel.selectedIndex];
-    if (opt && opt.dataset.price) pAmt.value = opt.dataset.price;
-  });
+const box = document.getElementById('payBreakdown');
+let progress = null;
+
+function renderBreakdown() {
+  if (!progress) { box.style.display = 'none'; return; }
+  const newAmt = Math.max(0, parseFloat(pAmt.value) || 0);
+  const totalPaid = +(progress.previously_paid + newAmt).toFixed(2);
+  const bal = +Math.max(0, progress.plan_price - totalPaid).toFixed(2);
+  const excess = +Math.max(0, totalPaid - progress.plan_price).toFixed(2);
+  const isFull = totalPaid >= progress.plan_price;
+  const statusLabel = isFull ? (excess > 0 ? 'OVERPAID — WILL ACTIVATE' : 'FULLY PAID — WILL ACTIVATE') : 'PENDING PAYMENT';
+  const badgeCls = isFull ? 'badge-active' : 'badge-warning';
+  box.style.display = 'block';
+  box.innerHTML =
+    `<div style="display:flex; flex-wrap:wrap; gap:18px; align-items:center;">` +
+    `<div><strong>Plan:</strong> ${progress.plan_name}</div>` +
+    `<div><strong>Plan Price:</strong> ${curr}${progress.plan_price.toFixed(2)}</div>` +
+    `<div><strong>Previously Paid:</strong> ${curr}${progress.previously_paid.toFixed(2)}</div>` +
+    `<div><strong>New Payment:</strong> ${curr}${newAmt.toFixed(2)}</div>` +
+    `<div><strong>Total Paid:</strong> ${curr}${totalPaid.toFixed(2)}</div>` +
+    `<div><strong>Balance Due:</strong> ${curr}${bal.toFixed(2)}</div>` +
+    (excess > 0 ? `<div><strong>Excess:</strong> ${curr}${excess.toFixed(2)}</div>` : '') +
+    `<span class="badge ${badgeCls}">${statusLabel}</span>` +
+    `</div>`;
 }
+
+async function fetchProgress() {
+  if (!mSel.value || !pSel.value) { progress = null; renderBreakdown(); return; }
+  const r = await fetch(`/admin/api/member-plan-progress?member_id=${mSel.value}&plan_id=${pSel.value}`);
+  if (!r.ok) { progress = null; renderBreakdown(); return; }
+  progress = await r.json();
+  if (!pAmt.value || parseFloat(pAmt.value) === 0) {
+    pAmt.value = progress.balance_due > 0 ? progress.balance_due : progress.plan_price;
+  }
+  renderBreakdown();
+}
+
+mSel.addEventListener('change', () => { pAmt.value = ''; fetchProgress(); });
+pSel.addEventListener('change', () => { pAmt.value = ''; fetchProgress(); });
+pAmt.addEventListener('input', renderBreakdown);
 </script>
 {% endblock %}

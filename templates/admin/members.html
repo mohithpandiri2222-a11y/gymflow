@@ -37,6 +37,7 @@
     <select name="filter">
       <option value="all" {% if filter=='all' %}selected{% endif %}>All Members</option>
       <option value="active" {% if filter=='active' %}selected{% endif %}>Active (incl. expiring soon)</option>
+      <option value="pending_payment" {% if filter=='pending_payment' %}selected{% endif %}>Pending Payment</option>
       <option value="expiring_soon" {% if filter=='expiring_soon' %}selected{% endif %}>Expiring Soon</option>
       <option value="expired" {% if filter=='expired' %}selected{% endif %}>Expired / No Plan</option>
       <option value="inactive" {% if filter=='inactive' %}selected{% endif %}>Inactive (3+ days)</option>
@@ -61,7 +62,12 @@
       <td>{{ m.plan_name or '—' }}</td>
       <td>{{ m.expiry_date or '—' }}</td>
       <td>{{ m.days_remaining if m.membership_status != 'none' else '—' }}</td>
-      <td><span class="badge badge-{{ m.membership_status }}">{{ m.membership_label }}</span></td>
+      <td>
+        <span class="badge badge-{{ m.membership_status }}">{{ m.membership_label }}</span>
+        {% if m.pending_balance_due > 0 %}
+        <br><small style="color:var(--danger); font-weight:700;">Due: {{ gym.currency_symbol }}{{ "%.0f"|format(m.pending_balance_due) }}</small>
+        {% endif %}
+      </td>
       <td>
         {% if m.last_attendance_date %}
           {{ m.last_attendance_date }}

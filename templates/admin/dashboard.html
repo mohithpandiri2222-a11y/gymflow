@@ -33,7 +33,7 @@
   <div class="kpi-card kpi-brand"><span class="kpi-label">Today's Attendance</span><span class="kpi-value">{{ kpis.today_attendance }}</span></div>
   <div class="kpi-card kpi-warning"><span class="kpi-label">Inactive Members (3+ d)</span><span class="kpi-value">{{ kpis.inactive_members }}</span><span class="kpi-sub">{{ kpis.never_visited }} never visited</span></div>
   <div class="kpi-card kpi-warning"><span class="kpi-label">Expiring Soon</span><span class="kpi-value">{{ kpis.expiring_soon }}</span><span class="kpi-sub">Within {{ settings.expiring_soon_days }} days</span></div>
-  <div class="kpi-card"><span class="kpi-label">Pending Payments</span><span class="kpi-value">{{ kpis.pending_payments }}</span></div>
+  <div class="kpi-card kpi-warning"><span class="kpi-label">Pending Payments</span><span class="kpi-value">{{ kpis.pending_payments }}</span><span class="kpi-sub">Due: {{ gym.currency_symbol }}{{ "%.0f"|format(kpis.outstanding_balance) }}</span></div>
 </div>
 
 <div class="grid-2">

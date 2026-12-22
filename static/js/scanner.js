@@ -12,6 +12,9 @@
   let scanning = false;
   let lastScanned = "";
   let lastScanAt = 0;
+  let scanTimer = null;
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
 
   function renderResult(data) {
     let cls = "result-invalid_qr";
@@ -22,6 +25,9 @@
     } else if (data.result === "duplicate_scan") {
       cls = "result-duplicate_scan";
       heading = "ALREADY CHECKED IN";
+    } else if (data.result === "pending_payment") {
+      cls = "result-expired";
+      heading = "PENDING PAYMENT";
     } else if (data.result === "expired") {
       cls = "result-expired";
       heading = "EXPIRED";
@@ -93,21 +99,44 @@
     }
   }
 
-  async function scanLoop(detector) {
+  async function handleDecodedValue(raw) {
+    const cleaned = (raw || "").trim();
+    const now = Date.now();
+    if (!cleaned || (cleaned === lastScanned && now - lastScanAt <= 4000)) return;
+    lastScanned = cleaned;
+    lastScanAt = now;
+    await submitToken(cleaned, "qr_camera");
+  }
+
+  async function scanLoopNative(detector) {
     if (!scanning || !video) return;
     try {
       const codes = await detector.detect(video);
       if (codes && codes.length > 0) {
-        const raw = codes[0].rawValue.trim();
-        const now = Date.now();
-        if (raw && (raw !== lastScanned || now - lastScanAt > 4000)) {
-          lastScanned = raw;
-          lastScanAt = now;
-          await submitToken(raw, "qr_camera");
-        }
+        await handleDecodedValue(codes[0].rawValue);
       }
     } catch (_) {}
-    if (scanning) requestAnimationFrame(() => scanLoop(detector));
+    if (scanning) scanTimer = setTimeout(() => scanLoopNative(detector), 150);
+  }
+
+  async function scanLoopJsQR() {
+    if (!scanning || !video) return;
+    if (video.readyState >= video.HAVE_ENOUGH_DATA && video.videoWidth > 0 && video.videoHeight > 0) {
+      try {
+        // Scale down very large frames for fast responsive decoding
+        const maxW = 720;
+        const scale = video.videoWidth > maxW ? maxW / video.videoWidth : 1;
+        canvas.width = Math.floor(video.videoWidth * scale);
+        canvas.height = Math.floor(video.videoHeight * scale);
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const code = window.jsQR(img.data, img.width, img.height, { inversionAttempts: "attemptBoth" });
+        if (code && code.data) {
+          await handleDecodedValue(code.data);
+        }
+      } catch (_) {}
+    }
+    if (scanning) scanTimer = setTimeout(scanLoopJsQR, 150);
   }
 
   async function startCamera() {
@@ -125,9 +154,12 @@
       if ("BarcodeDetector" in window) {
         cameraStatus.textContent = "Camera active — point member QR pass at the lens.";
         const detector = new BarcodeDetector({ formats: ["qr_code"] });
-        scanLoop(detector);
+        scanLoopNative(detector);
+      } else if (typeof window.jsQR === "function") {
+        cameraStatus.textContent = "Camera active (jsQR decoder) — hold member QR steady in front of the lens.";
+        scanLoopJsQR();
       } else {
-        cameraStatus.textContent = "Camera active. Tip: use Chrome/Edge for native QR auto-detection, or paste/scan via USB scanner below.";
+        cameraStatus.textContent = "QR decoder unavailable. Paste/scan via USB scanner below.";
       }
     } catch (err) {
       cameraStatus.textContent = "Camera permission denied or unavailable. Use manual token entry below.";
@@ -136,6 +168,10 @@
 
   function stopCamera() {
     scanning = false;
+    if (scanTimer) {
+      clearTimeout(scanTimer);
+      scanTimer = null;
+    }
     if (stream) {
       stream.getTracks().forEach(t => t.stop());
       stream = null;
