@@ -1,13 +1,13 @@
 {% extends "base_app.html" %}
-{% block title %}Attendance History{% endblock %}
+{% block title %}Attendance{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
     <h1 class="page-title">Attendance History</h1>
-    <p class="page-subtitle">{{ today_count }} check-in(s) recorded today.</p>
+    <p class="page-subtitle"><span class="tnum" style="color:var(--ink); font-weight:600;">{{ today_count }}</span> check-in(s) recorded today.</p>
   </div>
   <div class="actions-row">
-    <a href="{{ url_for('staff.scanner') }}" class="btn btn-primary">Open Scanner</a>
+    <a href="{{ url_for('staff.scanner') }}" class="btn btn-lime">Open Scanner</a>
     <a href="{{ url_for('staff.attendance_export', **filters) }}" class="btn btn-outline">Export CSV</a>
   </div>
 </div>
@@ -26,13 +26,13 @@
     <tbody>
     {% for r in records %}
     <tr>
-      <td><strong>{{ r.attendance_code }}</strong></td>
-      <td><a href="{{ url_for('staff.member_profile', member_id=r.member_id) }}" style="color:var(--brand); font-weight:600;">{{ r.member_name }}</a><br><small style="color:var(--muted);">{{ r.member_code }}</small></td>
-      <td>{{ r.check_in_date }}</td>
-      <td>{{ r.check_in_time }}</td>
-      <td>{{ r.scan_source }}</td>
-      <td><span class="badge badge-{{ r.validation_status }}">{{ r.validation_status.replace('_',' ') }}</span></td>
-      <td>{{ r.days_remaining_at_scan }}</td>
+      <td><span class="mono" style="color:var(--muted);">{{ r.attendance_code }}</span></td>
+      <td><a href="{{ url_for('staff.member_profile', member_id=r.member_id) }}" class="row-link">{{ r.member_name }}</a><span class="muted-sub mono">{{ r.member_code }}</span></td>
+      <td class="tnum">{{ r.check_in_date }}</td>
+      <td class="tnum">{{ r.check_in_time }}</td>
+      <td>{{ r.scan_source.replace('_', ' ') }}</td>
+      <td><span class="badge badge-dot badge-{{ r.validation_status }}">{{ r.validation_status.replace('_',' ') }}</span></td>
+      <td class="tnum">{{ r.days_remaining_at_scan }}</td>
       <td>{{ r.scanned_by_name or '—' }}</td>
       <td>{{ r.notes or '—' }}</td>
     </tr>

@@ -1,18 +1,18 @@
 {% extends "base_app.html" %}
-{% block title %}Inactive & Expiring Members{% endblock %}
+{% block title %}Inactive & Expiring{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
-    <h1 class="page-title">Retention: Inactive &amp; Expiring</h1>
-    <p class="page-subtitle">Actual attendance-based inactivity (never-visited members tracked separately) &amp; expiry follow-ups.</p>
+    <h1 class="page-title">Follow-Up Queue</h1>
+    <p class="page-subtitle">Members needing renewal, payment collection, or re-engagement. Never-visited members are excluded from inactivity counts.</p>
   </div>
 </div>
 
-<div class="grid-4 mb-20">
-  <div class="kpi-card kpi-warning"><span class="kpi-label">Expiring Soon</span><span class="kpi-value">{{ expiring|length }}</span></div>
+<div class="grid-4 mb-16">
+  <div class="kpi-card kpi-alert"><span class="kpi-label">Expiring Soon</span><span class="kpi-value">{{ expiring|length }}</span></div>
   <div class="kpi-card kpi-danger"><span class="kpi-label">Expired / No Plan</span><span class="kpi-value">{{ expired|length }}</span></div>
   <div class="kpi-card kpi-warning"><span class="kpi-label">Inactive (3+ Days)</span><span class="kpi-value">{{ inactive_3|length + inactive_7|length + inactive_14|length }}</span></div>
-  <div class="kpi-card kpi-info"><span class="kpi-label">Never Visited</span><span class="kpi-value">{{ never_visited|length }}</span></div>
+  <div class="kpi-card"><span class="kpi-label">Never Visited</span><span class="kpi-value">{{ never_visited|length }}</span></div>
 </div>
 
 <div class="tabs">
@@ -36,22 +36,21 @@
 {% if tab != 'logs' %}
 <div class="table-wrap">
   <table>
-    <thead><tr><th>Member ID</th><th>Name</th><th>Phone</th><th>Plan</th><th>Expiry</th><th>Days Left</th><th>Last Attendance</th><th>Category</th><th></th></tr></thead>
+    <thead><tr><th>Member ID</th><th>Name &amp; Phone</th><th>Plan</th><th>Expiry</th><th>Days Left</th><th>Last Attendance</th><th>Category</th><th>Actions</th></tr></thead>
     <tbody>
     {% for m in list_data %}
     <tr>
-      <td><strong>{{ m.member_code }}</strong></td>
-      <td><a href="{{ url_for('staff.member_profile', member_id=m.id) }}" style="color:var(--brand); font-weight:700;">{{ m.full_name }}</a></td>
-      <td>{{ m.phone }}</td>
+      <td><span class="mono" style="color:var(--muted);">{{ m.member_code }}</span></td>
+      <td><a href="{{ url_for('staff.member_profile', member_id=m.id) }}" class="row-link">{{ m.full_name }}</a><span class="muted-sub tnum">{{ m.phone }}</span></td>
       <td>{{ m.plan_name or '—' }}</td>
-      <td>{{ m.expiry_date or '—' }}</td>
-      <td>{{ m.days_remaining if m.membership_status != 'none' else '—' }}</td>
-      <td>{{ m.last_attendance_date or 'Never' }}{% if m.days_since_visit is not none %} <small style="color:var(--muted);">({{ m.days_since_visit }}d ago)</small>{% endif %}</td>
-      <td><span class="badge badge-{{ m.inactivity_category }}">{{ m.inactivity_category.replace('_',' ') }}</span></td>
-      <td><a href="{{ url_for('staff.member_profile', member_id=m.id) }}" class="btn btn-outline btn-sm">Renew / View</a></td>
+      <td class="tnum">{{ m.expiry_date or '—' }}</td>
+      <td class="tnum">{{ m.days_remaining if m.membership_status != 'none' else '—' }}</td>
+      <td>{{ m.last_attendance_date or 'Never' }}{% if m.days_since_visit is not none %} <span class="muted-sub">{{ m.days_since_visit }}d ago</span>{% endif %}</td>
+      <td><span class="badge badge-dot badge-{{ m.inactivity_category }}">{{ m.inactivity_category.replace('_',' ') }}</span></td>
+      <td><a href="{{ url_for('staff.member_profile', member_id=m.id) }}" class="btn btn-lime btn-sm">Renew</a></td>
     </tr>
     {% else %}
-    <tr><td colspan="9" class="empty-cell">No members in this category right now.</td></tr>
+    <tr><td colspan="8" class="empty-cell">No members in this category right now.</td></tr>
     {% endfor %}
     </tbody>
   </table>
@@ -63,11 +62,11 @@
     <tbody>
     {% for n in notifications %}
     <tr>
-      <td>{{ n.created_at }}</td>
+      <td class="tnum">{{ n.created_at }}</td>
       <td>{{ n.notification_type.replace('_',' ') }}</td>
-      <td>{{ n.member_name or '—' }} <small style="color:var(--muted);">{{ n.member_code or '' }}</small></td>
-      <td>{{ n.phone or '—' }}</td>
-      <td><span class="badge badge-{{ n.status }}">{{ n.status }}</span></td>
+      <td>{{ n.member_name or '—' }} <span class="muted-sub mono">{{ n.member_code or '' }}</span></td>
+      <td class="tnum">{{ n.phone or '—' }}</td>
+      <td><span class="badge badge-dot badge-{{ n.status }}">{{ n.status }}</span></td>
       <td style="max-width:340px;">{{ n.body or n.error_message or '—' }}</td>
     </tr>
     {% else %}

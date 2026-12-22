@@ -3,7 +3,7 @@
 {% block content %}
 <div class="page-head">
   <div>
-    <h1 class="page-title">Bookings</h1>
+    <h1 class="page-title">Bookings &amp; Schedule</h1>
     <p class="page-subtitle">Manage gym sessions, personal training, group classes, and trial bookings.</p>
   </div>
   <div class="actions-row">
@@ -12,7 +12,7 @@
   </div>
 </div>
 
-<div class="card mb-20">
+<div class="card mb-16">
   <h2 class="card-title">Create Reception Booking</h2>
   <form method="POST" action="{{ url_for('staff.bookings_create') }}" class="form-grid">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -40,7 +40,7 @@
     </div>
     <div class="field"><label>Date *</label><input type="date" name="booking_date" value="{{ today }}" required></div>
     <div class="field"><label>Start Time *</label><input type="time" name="start_time" value="09:00" required></div>
-    <div class="field" style="justify-content:flex-end;"><button type="submit" class="btn btn-primary">+ Create Booking</button></div>
+    <div class="field" style="justify-content:flex-end;"><button type="submit" class="btn btn-lime">+ New Booking</button></div>
   </form>
 </div>
 
@@ -49,14 +49,14 @@
   <div class="field">
     <label>Category</label>
     <select name="category_id">
-      <option value="">All</option>
+      <option value="">All Categories</option>
       {% for c in categories %}<option value="{{ c.id }}" {% if filters.category_id==c.id|string %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
     </select>
   </div>
   <div class="field">
     <label>Status</label>
     <select name="status">
-      <option value="">All</option>
+      <option value="">All Statuses</option>
       {% for s in ('pending','confirmed','completed','cancelled','rejected') %}
       <option value="{{ s }}" {% if filters.status==s %}selected{% endif %}>{{ s|title }}</option>
       {% endfor %}
@@ -69,21 +69,21 @@
 
 <div class="table-wrap">
   <table>
-    <thead><tr><th>ID</th><th>Customer</th><th>Category</th><th>Trainer / Class</th><th>Date</th><th>Time</th><th>Status</th><th>Actions</th></tr></thead>
+    <thead><tr><th>Booking ID</th><th>Customer</th><th>Category</th><th>Trainer / Class</th><th>Date</th><th>Time</th><th>Status</th><th>Actions</th></tr></thead>
     <tbody>
     {% for b in bookings %}
     <tr>
-      <td><strong>{{ b.booking_code }}</strong></td>
-      <td>{{ b.customer_name }}<br><small style="color:var(--muted);">{{ b.phone }}{% if b.member_code %} · {{ b.member_code }}{% endif %}</small></td>
+      <td><span class="mono" style="color:var(--muted);">{{ b.booking_code }}</span></td>
+      <td><strong>{{ b.customer_name }}</strong><span class="muted-sub">{{ b.phone }}{% if b.member_code %} · <span class="mono">{{ b.member_code }}</span>{% endif %}</span></td>
       <td>{{ b.category_name }}</td>
       <td>{{ b.class_title or b.trainer_name or '—' }}</td>
-      <td>{{ b.booking_date }}</td>
-      <td>{{ b.start_time }}–{{ b.end_time }}</td>
-      <td><span class="badge badge-{{ b.status }}">{{ b.status }}</span></td>
+      <td class="tnum">{{ b.booking_date }}</td>
+      <td class="tnum">{{ b.start_time }}–{{ b.end_time }}</td>
+      <td><span class="badge badge-dot badge-{{ b.status }}">{{ b.status }}</span></td>
       <td>
         <div class="actions-row" style="gap:6px;">
           {% if b.status == 'pending' %}
-          <form method="POST" action="{{ url_for('staff.bookings_status', booking_id=b.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="status" value="confirmed"><button class="btn btn-success btn-sm">Confirm</button></form>
+          <form method="POST" action="{{ url_for('staff.bookings_status', booking_id=b.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="status" value="confirmed"><button class="btn btn-lime btn-sm">Confirm</button></form>
           {% endif %}
           {% if b.status in ('pending','confirmed') %}
           <form method="POST" action="{{ url_for('staff.bookings_status', booking_id=b.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="status" value="completed"><button class="btn btn-outline btn-sm">Complete</button></form>

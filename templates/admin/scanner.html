@@ -4,42 +4,54 @@
 <div class="page-head">
   <div>
     <h1 class="page-title">QR Attendance Scanner</h1>
-    <p class="page-subtitle">Scan a member's Google Wallet pass or GymFlow backup QR code to validate membership & record attendance.</p>
+    <p class="page-subtitle">Scan a member's Google Wallet pass or backup QR code to validate payment status, expiry, and record attendance.</p>
   </div>
+  <span class="badge badge-active">USB Barcode / QR Ready</span>
 </div>
 
-<div class="grid-2 mb-20">
+<div class="split-scanner mb-20">
   <div class="card">
-    <h2 class="card-title">Camera & Manual Scanner</h2>
-    <div class="scanner-video-box mb-20">
-      <video id="qrVideo" playsinline muted></video>
-    </div>
-    <p id="cameraStatus" style="font-size:12.5px; color:var(--muted); margin-bottom:12px;">Click "Start Camera" to scan using your phone or webcam.</p>
-    <div class="actions-row mb-20">
-      <button type="button" id="startCameraBtn" class="btn btn-primary">Start Camera</button>
-      <button type="button" id="stopCameraBtn" class="btn btn-danger-outline" style="display:none;">Stop Camera</button>
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Reception Check-In</h2>
+        <p class="card-desc">Point camera at member QR pass or scan with USB reader</p>
+      </div>
+      <div class="actions-row">
+        <button type="button" id="startCameraBtn" class="btn btn-dark btn-sm">Start Camera</button>
+        <button type="button" id="stopCameraBtn" class="btn btn-danger-outline btn-sm" style="display:none;">Stop Camera</button>
+      </div>
     </div>
 
+    <div class="scanner-video-box mb-12">
+      <video id="qrVideo" playsinline muted></video>
+      <div class="scanner-reticle" aria-hidden="true"></div>
+    </div>
+    <p id="cameraStatus" style="font-size:12.5px; color:var(--muted); margin-bottom:16px; text-align:center;">Click "Start Camera" and align the member QR code inside the lime frame.</p>
+
     <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;">
-    <h3 style="font-size:13.5px; font-weight:700; margin-bottom:8px;">USB Scanner / Manual Token Entry</h3>
-    <form id="manualScanForm" style="display:flex; gap:8px;">
-      <input type="text" id="manualTokenInput" placeholder="Paste or scan QR token (e.g. gf_...)" style="flex:1; padding:9px 12px; border:1px solid #CBD5E1; border-radius:8px; font-size:13.5px;">
-      <button type="submit" class="btn btn-dark">Validate & Check In</button>
+    <form id="manualScanForm" class="field">
+      <label for="manualTokenInput">Manual QR Token Entry</label>
+      <div style="display:flex; gap:8px;">
+        <input type="text" id="manualTokenInput" class="mono" placeholder="Paste or scan QR token (e.g. gf_...)" style="flex:1;">
+        <button type="submit" class="btn btn-lime">Verify Check-In</button>
+      </div>
     </form>
   </div>
 
   <div class="card">
     <h2 class="card-title">Validation Result</h2>
     <div id="scanResultBox">
-      <div class="scan-result" style="text-align:center; color:var(--muted);">
-        Waiting for next QR scan...
+      <div class="scan-result" style="text-align:center; color:var(--muted); padding:36px 20px;">
+        <strong style="display:block; color:var(--ink); font-size:15px; margin-bottom:4px;">Ready for Check-In</strong>
+        Scan a QR pass or submit a token to validate membership &amp; payment eligibility.
       </div>
     </div>
-    <div style="margin-top:16px; font-size:12px; color:var(--muted);">
-      <strong>Server-Side Rules:</strong>
-      <ul style="list-style:disc; margin-left:18px; margin-top:4px;">
+    <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--border); font-size:12.5px; color:var(--muted);">
+      <strong style="color:var(--ink); display:block; margin-bottom:6px;">Server-Side Rules</strong>
+      <ul style="list-style:disc; margin-left:18px; display:flex; flex-direction:column; gap:4px;">
         <li>Active (&gt;{{ settings.expiring_soon_days }} days left): Checked in automatically.</li>
         <li>Expiring Soon (1–{{ settings.expiring_soon_days }} days left): Warning shown &amp; checked in.</li>
+        <li>Pending Payment (partial or unpaid): <strong>Blocked</strong> until 100% paid.</li>
         <li>Expired (0 or negative days): Denied by default. {% if settings.allow_expired_override %}Authorized override enabled.{% else %}Override disabled in Settings.{% endif %}</li>
         <li>Repeated scans within {{ settings.qr_scan_cooldown_mins }} min do not duplicate attendance.</li>
       </ul>
@@ -49,19 +61,19 @@
 
 <div class="card">
   <h2 class="card-title">Recent Check-Ins</h2>
-  <div class="table-wrap" style="box-shadow:none; border:none;">
+  <div class="table-wrap table-bare">
     <table>
       <thead><tr><th>ID</th><th>Member</th><th>Date</th><th>Time</th><th>Source</th><th>Validation</th><th>Days Left</th></tr></thead>
       <tbody>
       {% for a in recent_attendance %}
       <tr>
-        <td>{{ a.attendance_code }}</td>
-        <td>{{ a.member_name }} <small style="color:var(--muted);">({{ a.member_code }})</small></td>
-        <td>{{ a.check_in_date }}</td>
-        <td>{{ a.check_in_time }}</td>
-        <td>{{ a.scan_source }}</td>
-        <td><span class="badge badge-{{ a.validation_status }}">{{ a.validation_status.replace('_',' ') }}</span></td>
-        <td>{{ a.days_remaining_at_scan }}</td>
+        <td><span class="mono" style="color:var(--muted);">{{ a.attendance_code }}</span></td>
+        <td><strong>{{ a.member_name }}</strong> <span class="muted-sub mono">{{ a.member_code }}</span></td>
+        <td class="tnum">{{ a.check_in_date }}</td>
+        <td class="tnum">{{ a.check_in_time }}</td>
+        <td>{{ a.scan_source.replace('_', ' ') }}</td>
+        <td><span class="badge badge-dot badge-{{ a.validation_status }}">{{ a.validation_status.replace('_',' ') }}</span></td>
+        <td class="tnum">{{ a.days_remaining_at_scan }}</td>
       </tr>
       {% else %}
       <tr><td colspan="7" class="empty-cell">No scans recorded yet.</td></tr>

@@ -3,42 +3,42 @@
 {% block content %}
 <div class="page-head">
   <div>
-    <h1 class="page-title">Settings, Integrations &amp; Logs</h1>
-    <p class="page-subtitle">Configure gym rules, reminders, WhatsApp, Google Wallet status, scheduled jobs &amp; audit trail.</p>
+    <h1 class="page-title">Studio Settings &amp; Audit Logs</h1>
+    <p class="page-subtitle">Configure studio details, reception payment rules, WhatsApp, Google Wallet status, scheduled jobs &amp; immutable audit logs.</p>
   </div>
 </div>
 
 <div class="grid-2 mb-20">
   <div class="card">
     <h2 class="card-title">Integration Health</h2>
-    <div style="display:grid; gap:10px; font-size:13.5px;">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <span>Twilio WhatsApp API</span>
-        <span class="badge {{ 'badge-success' if wa_health.configured else 'badge-warning' }}">{{ wa_health.label }}</span>
+    <div class="kv-list">
+      <div class="kv-row">
+        <span class="kv-label">Twilio WhatsApp API</span>
+        <span class="badge badge-dot {{ 'badge-success' if wa_health.configured else 'badge-warning' }}">{{ wa_health.label }}</span>
       </div>
       {% if wa_health.missing_vars %}
-      <small style="color:var(--danger);">Missing env vars: {{ wa_health.missing_vars|join(', ') }}</small>
+      <small style="color:var(--danger-text);">Missing env vars: {{ wa_health.missing_vars|join(', ') }}</small>
       {% endif %}
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <span>Sender Number</span>
-        <span>{{ wa_health.sender_masked or 'Not set' }}</span>
+      <div class="kv-row">
+        <span class="kv-label">Sender Number</span>
+        <span class="kv-val mono">{{ wa_health.sender_masked or 'Not set' }}</span>
       </div>
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <span>Webhook Signature Check</span>
+      <div class="kv-row">
+        <span class="kv-label">Webhook Signature Check</span>
         <span class="badge {{ 'badge-success' if wa_health.validate_signature else 'badge-warning' }}">{{ 'Enabled' if wa_health.validate_signature else 'Disabled' }}</span>
       </div>
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <span>Last Delivery / Last Inbound</span>
-        <small style="color:var(--muted);">{{ wa_health.last_delivered_at or '—' }} / {{ wa_health.last_inbound_at or '—' }}</small>
+      <div class="kv-row">
+        <span class="kv-label">Last Delivery / Inbound</span>
+        <span class="muted-sub tnum" style="margin:0;">{{ wa_health.last_delivered_at or '—' }} / {{ wa_health.last_inbound_at or '—' }}</span>
       </div>
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <span>Google Wallet Pass API</span>
+      <div class="kv-row">
+        <span class="kv-label">Google Wallet Pass API</span>
         <span class="badge {{ 'badge-success' if wallet_ready else 'badge-warning' }}">{{ 'Ready' if wallet_ready else 'Local QR Fallback' }}</span>
       </div>
       <small style="color:var(--muted);">{{ wallet_reason }}</small>
     </div>
     <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;">
-    <h3 style="font-size:13px; font-weight:700; margin-bottom:10px;">Run Scheduled Jobs Manually</h3>
+    <h3 style="font-size:12.5px; font-weight:600; color:var(--ink); margin-bottom:10px;">Run Scheduled Jobs Manually</h3>
     <div class="actions-row">
       <form method="POST" action="{{ url_for('staff.settings_run_job', job_name='expiry_reminders') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline btn-sm">Run Expiry Reminders</button></form>
       <form method="POST" action="{{ url_for('staff.settings_run_job', job_name='inactivity_reminders') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline btn-sm">Run Inactivity Reminders</button></form>
@@ -47,7 +47,7 @@
   </div>
 
   <div class="card">
-    <h2 class="card-title">Gym Details</h2>
+    <h2 class="card-title">Studio Identity</h2>
     <form method="POST" action="{{ url_for('staff.settings_gym') }}" class="form-grid">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="field"><label>Gym Name</label><input name="name" value="{{ gym.name }}" required></div>
@@ -81,15 +81,15 @@
       <label class="checkbox-row"><input type="checkbox" name="whatsapp_enabled" {% if settings.whatsapp_enabled %}checked{% endif %}> Enable WhatsApp Messages</label>
       <label class="checkbox-row"><input type="checkbox" name="wallet_enabled" {% if settings.wallet_enabled %}checked{% endif %}> Enable Google Wallet Sync</label>
     </div>
-    <div class="field" style="justify-content:flex-end;"><button type="submit" class="btn btn-primary">Save Rules</button></div>
+    <div class="field" style="justify-content:flex-end;"><button type="submit" class="btn btn-lime">Save Rules</button></div>
   </form>
 </div>
 
 <div class="card mb-20">
   <h2 class="card-title">WhatsApp Delivery Overview &amp; Test Send</h2>
-  <div class="grid-4 mb-20" style="grid-template-columns: repeat(5, minmax(0, 1fr));">
+  <div class="grid-5 mb-16">
     <div class="kpi-card"><span class="kpi-label">Total Sent</span><span class="kpi-value">{{ wa_health.total_sent }}</span></div>
-    <div class="kpi-card kpi-emerald"><span class="kpi-label">Delivered / Read</span><span class="kpi-value">{{ wa_health.delivered }}</span><span class="kpi-sub">{{ wa_health.read }} read</span></div>
+    <div class="kpi-card"><span class="kpi-label">Delivered / Read</span><span class="kpi-value">{{ wa_health.delivered }}</span><span class="kpi-sub">{{ wa_health.read }} read</span></div>
     <div class="kpi-card kpi-danger"><span class="kpi-label">Failed</span><span class="kpi-value">{{ wa_health.failed }}</span></div>
     <div class="kpi-card kpi-warning"><span class="kpi-label">Skipped</span><span class="kpi-value">{{ wa_health.skipped }}</span></div>
     <div class="kpi-card kpi-info"><span class="kpi-label">Pending</span><span class="kpi-value">{{ wa_health.pending }}</span></div>
@@ -104,7 +104,7 @@
       <label class="checkbox-row"><input type="checkbox" name="confirm_send" required> I confirm sending a real <strong>[GymFlow TEST]</strong> WhatsApp message.</label>
     </div>
     <div class="field" style="justify-content:flex-end;">
-      <button type="submit" class="btn btn-primary" {% if not wa_health.configured %}disabled{% endif %}>Send Test WhatsApp Message</button>
+      <button type="submit" class="btn btn-lime" {% if not wa_health.configured %}disabled{% endif %}>Send Test WhatsApp Message</button>
     </div>
   </form>
   {% if not wa_health.configured %}
@@ -114,20 +114,20 @@
 
 <div class="grid-2 mb-20">
   <div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-      <h2 class="card-title" style="margin:0;">Interactive Quick Reply Templates</h2>
-      <span class="badge {{ 'badge-success' if wa_health.templates_status.all_configured else 'badge-warning' }}">
+    <div class="card-header">
+      <h2 class="card-title">Interactive Quick Reply Templates</h2>
+      <span class="badge badge-dot {{ 'badge-success' if wa_health.templates_status.all_configured else 'badge-warning' }}">
         {{ wa_health.templates_status.configured_count }}/{{ wa_health.templates_status.total_count }} Configured
       </span>
     </div>
-    <div class="table-wrap" style="box-shadow:none; border:none;">
+    <div class="table-wrap table-bare">
       <table>
         <thead><tr><th>Menu Screen</th><th>Env Var</th><th>Status</th></tr></thead>
         <tbody>
         {% for key, info in wa_health.templates_status.templates.items() %}
         <tr>
           <td>{{ key.replace('_', ' ')|title }}</td>
-          <td style="font-size:11.5px;"><code>{{ info.env_var }}</code></td>
+          <td><code>{{ info.env_var }}</code></td>
           <td><span class="badge {{ 'badge-success' if info.configured else 'badge-warning' }}">{{ 'Set' if info.configured else 'Missing' }}</span></td>
         </tr>
         {% endfor %}
@@ -143,16 +143,16 @@
 
   <div class="card">
     <h2 class="card-title">Recent Button Interactions (Masked)</h2>
-    <div class="table-wrap" style="box-shadow:none; border:none;">
+    <div class="table-wrap table-bare">
       <table>
         <thead><tr><th>Phone</th><th>Button ID</th><th>Label</th><th>When</th></tr></thead>
         <tbody>
         {% for bi in button_interactions %}
         <tr>
-          <td>{{ bi.phone_masked }}</td>
+          <td class="mono">{{ bi.phone_masked }}</td>
           <td><code>{{ bi.button_payload }}</code></td>
           <td>{{ bi.button_text }}</td>
-          <td>{{ bi.created_at }}</td>
+          <td class="tnum">{{ bi.created_at }}</td>
         </tr>
         {% else %}
         <tr><td colspan="4" class="empty-cell">No button taps recorded yet.</td></tr>
@@ -166,12 +166,12 @@
 <div class="grid-2 mb-20">
   <div class="card">
     <h2 class="card-title">Scheduled Job Runs</h2>
-    <div class="table-wrap" style="box-shadow:none; border:none;">
+    <div class="table-wrap table-bare">
       <table>
         <thead><tr><th>Job</th><th>Status</th><th>Processed</th><th>Failed</th><th>Started</th></tr></thead>
         <tbody>
         {% for j in job_runs %}
-        <tr><td>{{ j.job_name }}</td><td><span class="badge badge-{{ j.status }}">{{ j.status }}</span></td><td>{{ j.items_processed }}</td><td>{{ j.items_failed }}</td><td>{{ j.started_at }}</td></tr>
+        <tr><td>{{ j.job_name }}</td><td><span class="badge badge-{{ j.status }}">{{ j.status }}</span></td><td class="tnum">{{ j.items_processed }}</td><td class="tnum">{{ j.items_failed }}</td><td class="tnum">{{ j.started_at }}</td></tr>
         {% else %}
         <tr><td colspan="5" class="empty-cell">No job runs recorded yet.</td></tr>
         {% endfor %}
@@ -182,19 +182,19 @@
 
   <div class="card">
     <h2 class="card-title">Recent WhatsApp Messages</h2>
-    <div class="table-wrap" style="box-shadow:none; border:none;">
+    <div class="table-wrap table-bare">
       <table>
         <thead><tr><th>Dir</th><th>Phone</th><th>Type</th><th>Status</th><th>Att.</th><th>Error / SID</th><th>Action</th></tr></thead>
         <tbody>
         {% for w in wa_messages %}
         <tr>
           <td>{{ w.direction }}</td>
-          <td>{{ w.phone }}</td>
+          <td class="mono">{{ w.phone }}</td>
           <td>{{ w.message_type }}</td>
           <td><span class="badge badge-{{ w.status }}">{{ w.status }}</span></td>
-          <td>{{ w.attempts }}</td>
+          <td class="tnum">{{ w.attempts }}</td>
           <td style="font-size:11px; color:var(--muted); max-width:200px; word-break:break-word;">
-            {% if w.error_message %}{{ w.error_code }} {{ w.error_message }}{% elif w.provider_sid %}{{ w.provider_sid }}{% else %}—{% endif %}
+            {% if w.error_message %}{{ w.error_code }} {{ w.error_message }}{% elif w.provider_sid %}<span class="mono">{{ w.provider_sid }}</span>{% else %}—{% endif %}
           </td>
           <td>
             {% if w.direction == 'outbound' and w.status == 'failed' and not w.permanent_failure %}
@@ -215,17 +215,17 @@
 </div>
 
 <div class="card">
-  <h2 class="card-title">Immutable Audit Logs</h2>
-  <div class="table-wrap" style="box-shadow:none; border:none;">
+  <h2 class="card-title">System Audit Logs</h2>
+  <div class="table-wrap table-bare">
     <table>
-      <thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Entity</th><th>Details</th></tr></thead>
+      <thead><tr><th>Timestamp</th><th>Actor</th><th>Action</th><th>Entity</th><th>Details</th></tr></thead>
       <tbody>
       {% for a in audit_logs %}
       <tr>
-        <td>{{ a.created_at }}</td>
+        <td class="tnum">{{ a.created_at }}</td>
         <td>{{ a.actor_label }}</td>
-        <td><strong>{{ a.action }}</strong></td>
-        <td>{{ a.entity_type }} #{{ a.entity_id }}</td>
+        <td><strong class="mono">{{ a.action }}</strong></td>
+        <td class="mono">{{ a.entity_type }} #{{ a.entity_id }}</td>
         <td style="font-size:11.5px; color:var(--muted); max-width:320px; word-break:break-word;">{{ a.details_json }}</td>
       </tr>
       {% else %}

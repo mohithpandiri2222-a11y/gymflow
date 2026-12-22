@@ -4,11 +4,11 @@
 <div class="page-head">
   <div>
     <h1 class="page-title">Members</h1>
-    <p class="page-subtitle">Search, filter, register, and manage gym member profiles.</p>
+    <p class="page-subtitle">Manage member profiles, WhatsApp opt-ins, and membership eligibility across {{ members|length }} shown record{{ 's' if members|length != 1 else '' }}.</p>
   </div>
 </div>
 
-<div class="card mb-20">
+<div class="card mb-16">
   <h2 class="card-title">Register New Member</h2>
   <form method="POST" action="{{ url_for('staff.create_member') }}" class="form-grid">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -22,20 +22,20 @@
       <label class="checkbox-row"><input type="checkbox" name="whatsapp_opt_in" checked> WhatsApp Opt-In</label>
     </div>
     <div class="field" style="justify-content:flex-end;">
-      <button type="submit" class="btn btn-primary">+ Add Member</button>
+      <button type="submit" class="btn btn-lime">+ Add Member</button>
     </div>
   </form>
 </div>
 
 <form method="GET" action="{{ url_for('staff.members') }}" class="filter-bar">
-  <div class="field" style="flex:1; min-width:220px;">
+  <div class="field" style="flex:1; min-width:240px;">
     <label>Search Name, Phone, or Member ID</label>
-    <input type="text" name="search" value="{{ search }}" placeholder="e.g. GF-000001 or Rahul">
+    <input type="text" name="search" value="{{ search }}" placeholder="Search by name, +91 phone, or Member ID (e.g. GF-000001)...">
   </div>
-  <div class="field" style="min-width:190px;">
-    <label>Filter</label>
+  <div class="field" style="min-width:200px;">
+    <label>Status Filter</label>
     <select name="filter">
-      <option value="all" {% if filter=='all' %}selected{% endif %}>All Members</option>
+      <option value="all" {% if filter=='all' %}selected{% endif %}>All Statuses</option>
       <option value="active" {% if filter=='active' %}selected{% endif %}>Active (incl. expiring soon)</option>
       <option value="pending_payment" {% if filter=='pending_payment' %}selected{% endif %}>Pending Payment</option>
       <option value="expiring_soon" {% if filter=='expiring_soon' %}selected{% endif %}>Expiring Soon</option>
@@ -51,32 +51,41 @@
 <div class="table-wrap">
   <table>
     <thead>
-      <tr><th>Member ID</th><th>Name</th><th>Phone</th><th>Plan</th><th>Expiry</th><th>Days Left</th><th>Status</th><th>Last Visit</th><th></th></tr>
+      <tr><th>Member ID</th><th>Name</th><th>Phone</th><th>Membership Plan</th><th>Expiry Date</th><th>Days Left</th><th>Status</th><th>Last Visit</th><th>Actions</th></tr>
     </thead>
     <tbody>
     {% for m in members %}
     <tr>
-      <td><strong>{{ m.member_code }}</strong></td>
-      <td><a href="{{ url_for('staff.member_profile', member_id=m.id) }}" style="color:var(--brand); font-weight:700;">{{ m.full_name }}</a></td>
-      <td>{{ m.phone }}</td>
-      <td>{{ m.plan_name or '—' }}</td>
-      <td>{{ m.expiry_date or '—' }}</td>
-      <td>{{ m.days_remaining if m.membership_status != 'none' else '—' }}</td>
+      <td><span class="mono" style="color:var(--muted);">{{ m.member_code }}</span></td>
+      <td><a href="{{ url_for('staff.member_profile', member_id=m.id) }}" class="row-link">{{ m.full_name }}</a></td>
+      <td class="tnum">{{ m.phone }}</td>
       <td>
-        <span class="badge badge-{{ m.membership_status }}">{{ m.membership_label }}</span>
+        {{ m.plan_name or 'None assigned' }}
         {% if m.pending_balance_due > 0 %}
-        <br><small style="color:var(--danger); font-weight:700;">Due: {{ gym.currency_symbol }}{{ "%.0f"|format(m.pending_balance_due) }}</small>
+        <span class="muted-sub" style="color:var(--warning-text); font-weight:600;">({{ gym.currency_symbol }}{{ "%.0f"|format(m.pending_balance_due) }} due)</span>
+        {% endif %}
+      </td>
+      <td class="tnum">{{ m.expiry_date or '—' }}</td>
+      <td class="tnum">{% if m.membership_status == 'pending_payment' %}<span style="color:var(--muted);">Locked</span>{% elif m.membership_status != 'none' %}{{ m.days_remaining }} days{% else %}—{% endif %}</td>
+      <td>
+        <span class="badge badge-dot badge-{{ m.membership_status }}">{{ m.membership_label }}</span>
+        {% if m.pending_balance_due > 0 %}
+        <span class="muted-sub" style="color:var(--danger-text); font-weight:700;">Due: {{ gym.currency_symbol }}{{ "%.0f"|format(m.pending_balance_due) }}</span>
         {% endif %}
       </td>
       <td>
         {% if m.last_attendance_date %}
-          {{ m.last_attendance_date }}
-          <br><small style="color:var(--muted);">{{ m.days_since_visit }}d ago</small>
+          <span class="tnum">{{ m.last_attendance_date }}</span>
+          <span class="muted-sub">{{ m.days_since_visit }}d ago</span>
         {% else %}
-          <span class="badge badge-never_visited">Never visited</span>
+          <span class="muted-sub">Never visited</span>
         {% endif %}
       </td>
-      <td><a href="{{ url_for('staff.member_profile', member_id=m.id) }}" class="btn btn-outline btn-sm">Open</a></td>
+      <td>
+        <a href="{{ url_for('staff.member_profile', member_id=m.id) }}" class="btn {% if m.pending_balance_due > 0 %}btn-lime{% else %}btn-outline{% endif %} btn-sm">
+          {{ 'Collect' if m.pending_balance_due > 0 else 'View' }}
+        </a>
+      </td>
     </tr>
     {% else %}
     <tr><td colspan="9" class="empty-cell">No members match your search.</td></tr>
@@ -84,5 +93,5 @@
     </tbody>
   </table>
 </div>
-<p class="page-subtitle mt-16">{{ members|length }} member(s) shown.</p>
+<p class="page-subtitle mt-12">{{ members|length }} member(s) shown.</p>
 {% endblock %}

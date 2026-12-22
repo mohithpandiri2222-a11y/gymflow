@@ -1,58 +1,136 @@
 {% extends "base_app.html" %}
-{% block title %}Dashboard{% endblock %}
+{% block title %}Owner Dashboard{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
-    <h1 class="page-title">Dashboard</h1>
-    <p class="page-subtitle">{{ today }} · Live metrics from database records</p>
+    <h1 class="page-title">Welcome back{% if staff %}, {{ staff.full_name.split()[0] }}{% endif %}</h1>
+    <p class="page-subtitle">{{ today }} · {{ gym.name if gym else 'GymFlow Fitness Studio' }} · Live records from database</p>
   </div>
   <div class="actions-row">
-    <a href="{{ url_for('staff.scanner') }}" class="btn btn-primary">Open QR Scanner</a>
-    <a href="{{ url_for('staff.members') }}" class="btn btn-dark">+ Register Member</a>
-    <a href="{{ url_for('staff.payments') }}" class="btn btn-outline">Record Payment</a>
+    <a href="{{ url_for('staff.scanner') }}" class="btn btn-outline">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="10" height="10" rx="1"/></svg>
+      QR Check-In
+    </a>
+    <a href="{{ url_for('staff.members') }}" class="btn btn-dark">+ Add Member</a>
+    <a href="{{ url_for('staff.payments') }}" class="btn btn-lime">Record Payment</a>
   </div>
 </div>
 
-<!-- 16 KPI Cards -->
-<div class="grid-4 mb-20">
-  <div class="kpi-card"><span class="kpi-label">Total Members</span><span class="kpi-value">{{ kpis.total_members }}</span></div>
-  <div class="kpi-card kpi-emerald"><span class="kpi-label">Active Members</span><span class="kpi-value">{{ kpis.active_members }}</span></div>
-  <div class="kpi-card kpi-danger"><span class="kpi-label">Expired Members</span><span class="kpi-value">{{ kpis.expired_members }}</span></div>
-  <div class="kpi-card kpi-info"><span class="kpi-label">New This Month</span><span class="kpi-value">{{ kpis.new_registrations }}</span></div>
+<!-- Primary 4 KPI Cards -->
+<div class="grid-4 mb-16">
+  <div class="kpi-card">
+    <div class="kpi-top">
+      <span class="kpi-label">Total Revenue</span>
+      <svg class="kpi-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+    </div>
+    <div class="kpi-value-row">
+      <span class="kpi-value">{{ gym.currency_symbol }}{{ "%.0f"|format(kpis.total_revenue) }}</span>
+      <span class="badge badge-active">Confirmed</span>
+    </div>
+    <span class="kpi-sub">Yearly: {{ gym.currency_symbol }}{{ "%.0f"|format(kpis.yearly_revenue) }}</span>
+  </div>
 
-  <div class="kpi-card"><span class="kpi-label">Total Bookings</span><span class="kpi-value">{{ kpis.total_bookings }}</span></div>
-  <div class="kpi-card kpi-brand"><span class="kpi-label">Today's Bookings</span><span class="kpi-value">{{ kpis.today_bookings }}</span></div>
-  <div class="kpi-card"><span class="kpi-label">Monthly Bookings</span><span class="kpi-value">{{ kpis.monthly_bookings }}</span></div>
-  <div class="kpi-card"><span class="kpi-label">Yearly Bookings</span><span class="kpi-value">{{ kpis.yearly_bookings }}</span></div>
+  <div class="kpi-card">
+    <div class="kpi-top">
+      <span class="kpi-label">Monthly Revenue</span>
+      <svg class="kpi-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+    </div>
+    <div class="kpi-value-row">
+      <span class="kpi-value">{{ gym.currency_symbol }}{{ "%.0f"|format(kpis.monthly_revenue) }}</span>
+      <span class="badge badge-info">This Month</span>
+    </div>
+    <span class="kpi-sub">Confirmed payments only</span>
+  </div>
 
-  <div class="kpi-card kpi-danger"><span class="kpi-label">Cancelled Bookings</span><span class="kpi-value">{{ kpis.cancelled_bookings }}</span></div>
-  <div class="kpi-card kpi-emerald"><span class="kpi-label">Total Revenue</span><span class="kpi-value">{{ gym.currency_symbol }}{{ "%.0f"|format(kpis.total_revenue) }}</span><span class="kpi-sub">Confirmed payments only</span></div>
-  <div class="kpi-card kpi-emerald"><span class="kpi-label">Monthly Revenue</span><span class="kpi-value">{{ gym.currency_symbol }}{{ "%.0f"|format(kpis.monthly_revenue) }}</span></div>
-  <div class="kpi-card kpi-emerald"><span class="kpi-label">Yearly Revenue</span><span class="kpi-value">{{ gym.currency_symbol }}{{ "%.0f"|format(kpis.yearly_revenue) }}</span></div>
+  <div class="kpi-card">
+    <div class="kpi-top">
+      <span class="kpi-label">Active Members</span>
+      <svg class="kpi-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+    </div>
+    <div class="kpi-value-row">
+      <span class="kpi-value">{{ kpis.active_members }}</span>
+      <span class="badge badge-active">{{ kpis.new_registrations }} new</span>
+    </div>
+    <span class="kpi-sub">Paid &amp; eligible for check-in</span>
+  </div>
 
-  <div class="kpi-card kpi-brand"><span class="kpi-label">Today's Attendance</span><span class="kpi-value">{{ kpis.today_attendance }}</span></div>
-  <div class="kpi-card kpi-warning"><span class="kpi-label">Inactive Members (3+ d)</span><span class="kpi-value">{{ kpis.inactive_members }}</span><span class="kpi-sub">{{ kpis.never_visited }} never visited</span></div>
-  <div class="kpi-card kpi-warning"><span class="kpi-label">Expiring Soon</span><span class="kpi-value">{{ kpis.expiring_soon }}</span><span class="kpi-sub">Within {{ settings.expiring_soon_days }} days</span></div>
-  <div class="kpi-card kpi-warning"><span class="kpi-label">Pending Payments</span><span class="kpi-value">{{ kpis.pending_payments }}</span><span class="kpi-sub">Due: {{ gym.currency_symbol }}{{ "%.0f"|format(kpis.outstanding_balance) }}</span></div>
+  <div class="kpi-card {% if kpis.pending_payments > 0 %}kpi-alert{% endif %}">
+    <div class="kpi-top">
+      <span class="kpi-label">Pending Payments</span>
+      <svg class="kpi-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+    </div>
+    <div class="kpi-value-row">
+      <span class="kpi-value">{{ gym.currency_symbol }}{{ "%.0f"|format(kpis.outstanding_balance) }}</span>
+      <span class="badge badge-pending_payment">{{ kpis.pending_payments }} due</span>
+    </div>
+    <span class="kpi-sub">Due: {{ gym.currency_symbol }}{{ "%.0f"|format(kpis.outstanding_balance) }} · Check-in blocked</span>
+  </div>
 </div>
 
-<div class="grid-2">
+<!-- Horizontal Operational Strip (Stitch Style) -->
+<div class="metric-strip">
+  <div class="metric-strip-item">
+    <span class="metric-strip-label">Total Members</span>
+    <span class="metric-strip-value">{{ kpis.total_members }}</span>
+  </div>
+  <div class="metric-strip-item">
+    <span class="metric-strip-label">Today's Attendance</span>
+    <span class="metric-strip-value">{{ kpis.today_attendance }} check-ins</span>
+  </div>
+  <div class="metric-strip-item">
+    <span class="metric-strip-label">Expiring Soon ({{ settings.expiring_soon_days }}d)</span>
+    <span class="metric-strip-value text-warning">{{ kpis.expiring_soon }} members</span>
+  </div>
+  <div class="metric-strip-item">
+    <span class="metric-strip-label">Inactive (3+ days)</span>
+    <span class="metric-strip-value text-danger">{{ kpis.inactive_members }} · {{ kpis.never_visited }} never</span>
+  </div>
+</div>
+
+<!-- Secondary Metrics Strip (All 16 KPIs Preserved) -->
+<div class="metric-strip" style="grid-template-columns: repeat(5, minmax(0, 1fr));">
+  <div class="metric-strip-item">
+    <span class="metric-strip-label">Expired</span>
+    <span class="metric-strip-value text-danger">{{ kpis.expired_members }}</span>
+  </div>
+  <div class="metric-strip-item">
+    <span class="metric-strip-label">Total Bookings</span>
+    <span class="metric-strip-value">{{ kpis.total_bookings }}</span>
+  </div>
+  <div class="metric-strip-item">
+    <span class="metric-strip-label">Today / Month</span>
+    <span class="metric-strip-value">{{ kpis.today_bookings }} / {{ kpis.monthly_bookings }}</span>
+  </div>
+  <div class="metric-strip-item">
+    <span class="metric-strip-label">Yearly Bookings</span>
+    <span class="metric-strip-value">{{ kpis.yearly_bookings }}</span>
+  </div>
+  <div class="metric-strip-item">
+    <span class="metric-strip-label">Cancelled</span>
+    <span class="metric-strip-value text-danger">{{ kpis.cancelled_bookings }}</span>
+  </div>
+</div>
+
+<div class="grid-2 mb-20">
   <div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-      <h2 class="card-title" style="margin:0;">Today's Bookings</h2>
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Today's Bookings</h2>
+        <p class="card-desc">Scheduled sessions for {{ today }}</p>
+      </div>
       <a href="{{ url_for('staff.bookings', date=today) }}" class="btn btn-outline btn-sm">View All</a>
     </div>
-    <div class="table-wrap" style="box-shadow:none; border:none;">
+    <div class="table-wrap table-bare">
       <table>
-        <thead><tr><th>ID</th><th>Customer</th><th>Category</th><th>Time</th><th>Status</th></tr></thead>
+        <thead><tr><th>Booking ID</th><th>Customer</th><th>Category</th><th>Time</th><th>Status</th></tr></thead>
         <tbody>
         {% for b in today_bookings %}
         <tr>
-          <td><strong>{{ b.booking_code }}</strong></td>
-          <td>{{ b.customer_name }}<br><small style="color:var(--muted);">{{ b.phone }}</small></td>
+          <td><span class="mono" style="color:var(--muted);">{{ b.booking_code }}</span></td>
+          <td><strong>{{ b.customer_name }}</strong><span class="muted-sub">{{ b.phone }}</span></td>
           <td>{{ b.category_name }}</td>
-          <td>{{ b.start_time }}</td>
-          <td><span class="badge badge-{{ b.status }}">{{ b.status }}</span></td>
+          <td class="tnum">{{ b.start_time }}</td>
+          <td><span class="badge badge-dot badge-{{ b.status }}">{{ b.status }}</span></td>
         </tr>
         {% else %}
         <tr><td colspan="5" class="empty-cell">No bookings scheduled for today.</td></tr>
@@ -63,20 +141,26 @@
   </div>
 
   <div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-      <h2 class="card-title" style="margin:0;">Expiring Soon</h2>
-      <a href="{{ url_for('staff.retention', tab='expiring') }}" class="btn btn-outline btn-sm">Retention</a>
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Upcoming Membership Expiries</h2>
+        <p class="card-desc">Expiring within {{ settings.expiring_soon_days }} days</p>
+      </div>
+      <a href="{{ url_for('staff.retention', tab='expiring') }}" class="btn btn-outline btn-sm">Follow Up</a>
     </div>
-    <div class="table-wrap" style="box-shadow:none; border:none;">
+    <div class="table-wrap table-bare">
       <table>
         <thead><tr><th>Member</th><th>Plan</th><th>Expiry</th><th>Days Left</th></tr></thead>
         <tbody>
         {% for m in expiring %}
         <tr>
-          <td><a href="{{ url_for('staff.member_profile', member_id=m.id) }}" style="color:var(--brand); font-weight:600;">{{ m.full_name }}</a><br><small style="color:var(--muted);">{{ m.member_code }}</small></td>
+          <td>
+            <a href="{{ url_for('staff.member_profile', member_id=m.id) }}" class="row-link">{{ m.full_name }}</a>
+            <span class="muted-sub mono">{{ m.member_code }}</span>
+          </td>
           <td>{{ m.plan_name or '—' }}</td>
-          <td>{{ m.expiry_date }}</td>
-          <td><span class="badge badge-expiring_soon">{{ m.days_remaining }}d</span></td>
+          <td class="tnum">{{ m.expiry_date }}</td>
+          <td><span class="badge badge-expiring_soon">{{ m.days_remaining }}d left</span></td>
         </tr>
         {% else %}
         <tr><td colspan="4" class="empty-cell">No memberships expiring soon.</td></tr>
@@ -87,23 +171,29 @@
   </div>
 </div>
 
-<div class="card mt-24">
-  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-    <h2 class="card-title" style="margin:0;">Recent Check-Ins Today</h2>
-    <a href="{{ url_for('staff.attendance', start_date=today, end_date=today) }}" class="btn btn-outline btn-sm">Attendance Log</a>
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Recent Check-Ins Today</h2>
+      <p class="card-desc">Live QR attendance log from reception desk</p>
+    </div>
+    <a href="{{ url_for('staff.attendance', start_date=today, end_date=today) }}" class="btn btn-outline btn-sm">Open Log</a>
   </div>
-  <div class="table-wrap" style="box-shadow:none; border:none;">
+  <div class="table-wrap table-bare">
     <table>
       <thead><tr><th>Code</th><th>Member</th><th>Time</th><th>Source</th><th>Status</th><th>Days Left</th></tr></thead>
       <tbody>
       {% for a in today_attendance %}
       <tr>
-        <td>{{ a.attendance_code }}</td>
-        <td><a href="{{ url_for('staff.member_profile', member_id=a.member_id) }}" style="font-weight:600;">{{ a.member_name }}</a> <small style="color:var(--muted);">({{ a.member_code }})</small></td>
-        <td>{{ a.check_in_time }}</td>
-        <td>{{ a.scan_source }}</td>
-        <td><span class="badge badge-{{ a.validation_status }}">{{ a.validation_status.replace('_',' ') }}</span></td>
-        <td>{{ a.days_remaining_at_scan }}</td>
+        <td><span class="mono" style="color:var(--muted);">{{ a.attendance_code }}</span></td>
+        <td>
+          <a href="{{ url_for('staff.member_profile', member_id=a.member_id) }}" class="row-link">{{ a.member_name }}</a>
+          <span class="muted-sub mono">{{ a.member_code }}</span>
+        </td>
+        <td class="tnum">{{ a.check_in_time }}</td>
+        <td>{{ a.scan_source.replace('_', ' ') }}</td>
+        <td><span class="badge badge-dot badge-{{ a.validation_status }}">{{ a.validation_status.replace('_',' ') }}</span></td>
+        <td class="tnum">{{ a.days_remaining_at_scan }}</td>
       </tr>
       {% else %}
       <tr><td colspan="6" class="empty-cell">No attendance check-ins recorded today yet.</td></tr>

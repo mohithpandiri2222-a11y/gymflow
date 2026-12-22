@@ -1,10 +1,10 @@
 {% extends "base_app.html" %}
-{% block title %}Trainers, Classes & Booking Rules{% endblock %}
+{% block title %}Trainers & Classes{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
-    <h1 class="page-title">Booking Categories, Trainers &amp; Classes</h1>
-    <p class="page-subtitle">Enable/disable booking types and manage trainer availability &amp; group class capacity.</p>
+    <h1 class="page-title">Trainers, Classes &amp; Booking Rules</h1>
+    <p class="page-subtitle">Enable or disable booking types and manage trainer availability &amp; group class capacity.</p>
   </div>
 </div>
 
@@ -12,10 +12,10 @@
   <h2 class="card-title">Booking Categories</h2>
   <div class="grid-2">
   {% for cat in categories %}
-  <form method="POST" action="{{ url_for('staff.booking_config_category', cat_id=cat.id) }}" style="border:1px solid var(--border); border-radius:10px; padding:14px;">
+  <form method="POST" action="{{ url_for('staff.booking_config_category', cat_id=cat.id) }}" style="border:1px solid var(--border); border-radius:8px; padding:14px; background:var(--surface-subtle);">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-      <strong>{{ cat.name }}</strong>
+      <strong style="color:var(--ink);">{{ cat.name }}</strong>
       <label class="checkbox-row"><input type="checkbox" name="is_enabled" {% if cat.is_enabled %}checked{% endif %}> Enabled</label>
     </div>
     <div class="form-grid">
@@ -25,7 +25,7 @@
       <div class="field"><label>End</label><input type="time" name="end_time" value="{{ cat.end_time }}"></div>
       <div class="field" style="grid-column:1 / -1;"><label>Days</label><input name="available_days" value="{{ cat.available_days }}"></div>
     </div>
-    <button type="submit" class="btn btn-dark btn-sm mt-16">Save Category</button>
+    <button type="submit" class="btn btn-dark btn-sm mt-12">Save Category</button>
   </form>
   {% endfor %}
   </div>
@@ -34,7 +34,7 @@
 <div class="grid-2">
   <div class="card">
     <h2 class="card-title">Trainers</h2>
-    <form method="POST" action="{{ url_for('staff.booking_config_trainer_create') }}" class="form-grid mb-20">
+    <form method="POST" action="{{ url_for('staff.booking_config_trainer_create') }}" class="form-grid mb-16">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="field"><label>Name *</label><input name="full_name" required></div>
       <div class="field"><label>Specialty</label><input name="specialty"></div>
@@ -42,17 +42,17 @@
       <div class="field"><label>Days</label><input name="available_days" value="Mon,Tue,Wed,Thu,Fri,Sat"></div>
       <div class="field"><label>Start</label><input type="time" name="start_time" value="06:00"></div>
       <div class="field"><label>End</label><input type="time" name="end_time" value="20:00"></div>
-      <div class="field" style="justify-content:flex-end;"><button type="submit" class="btn btn-primary btn-sm">+ Add Trainer</button></div>
+      <div class="field" style="justify-content:flex-end;"><button type="submit" class="btn btn-lime btn-sm" style="height:38px;">+ Add Trainer</button></div>
     </form>
-    <div class="table-wrap" style="box-shadow:none; border:none;">
+    <div class="table-wrap table-bare">
       <table>
         <thead><tr><th>Trainer</th><th>Schedule</th><th>Status</th><th></th></tr></thead>
         <tbody>
         {% for t in trainers %}
         <tr>
-          <td><strong>{{ t.full_name }}</strong><br><small style="color:var(--muted);">{{ t.specialty }}</small></td>
-          <td>{{ t.available_days }}<br><small style="color:var(--muted);">{{ t.start_time }}–{{ t.end_time }}</small></td>
-          <td><span class="badge {{ 'badge-active' if t.is_active else 'badge-expired' }}">{{ 'Active' if t.is_active else 'Off' }}</span></td>
+          <td><strong>{{ t.full_name }}</strong><span class="muted-sub">{{ t.specialty }}</span></td>
+          <td>{{ t.available_days }}<span class="muted-sub tnum">{{ t.start_time }}–{{ t.end_time }}</span></td>
+          <td><span class="badge badge-dot {{ 'badge-active' if t.is_active else 'badge-none' }}">{{ 'Active' if t.is_active else 'Off' }}</span></td>
           <td><form method="POST" action="{{ url_for('staff.booking_config_trainer_toggle', trainer_id=t.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline btn-sm">Toggle</button></form></td>
         </tr>
         {% endfor %}
@@ -63,7 +63,7 @@
 
   <div class="card">
     <h2 class="card-title">Group Fitness Classes</h2>
-    <form method="POST" action="{{ url_for('staff.booking_config_class_create') }}" class="form-grid mb-20">
+    <form method="POST" action="{{ url_for('staff.booking_config_class_create') }}" class="form-grid mb-16">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="field"><label>Title *</label><input name="title" required></div>
       <div class="field"><label>Trainer</label><select name="trainer_id"><option value="">Optional</option>{% for t in trainers %}<option value="{{ t.id }}">{{ t.full_name }}</option>{% endfor %}</select></div>
@@ -71,18 +71,18 @@
       <div class="field"><label>Capacity</label><input type="number" name="capacity" min="1" value="15"></div>
       <div class="field"><label>Start</label><input type="time" name="start_time" value="07:00"></div>
       <div class="field"><label>End</label><input type="time" name="end_time" value="08:00"></div>
-      <div class="field" style="justify-content:flex-end;"><button type="submit" class="btn btn-primary btn-sm">+ Add Class</button></div>
+      <div class="field" style="justify-content:flex-end;"><button type="submit" class="btn btn-lime btn-sm" style="height:38px;">+ Add Class</button></div>
     </form>
-    <div class="table-wrap" style="box-shadow:none; border:none;">
+    <div class="table-wrap table-bare">
       <table>
         <thead><tr><th>Class</th><th>Schedule</th><th>Cap</th><th>Status</th><th></th></tr></thead>
         <tbody>
         {% for c in classes %}
         <tr>
-          <td><strong>{{ c.title }}</strong><br><small style="color:var(--muted);">{{ c.trainer_name or 'No trainer' }}</small></td>
-          <td>{{ c.day_of_week }}<br><small style="color:var(--muted);">{{ c.start_time }}–{{ c.end_time }}</small></td>
-          <td>{{ c.capacity }}</td>
-          <td><span class="badge {{ 'badge-active' if c.is_active else 'badge-expired' }}">{{ 'Active' if c.is_active else 'Off' }}</span></td>
+          <td><strong>{{ c.title }}</strong><span class="muted-sub">{{ c.trainer_name or 'No trainer' }}</span></td>
+          <td>{{ c.day_of_week }}<span class="muted-sub tnum">{{ c.start_time }}–{{ c.end_time }}</span></td>
+          <td class="tnum">{{ c.capacity }}</td>
+          <td><span class="badge badge-dot {{ 'badge-active' if c.is_active else 'badge-none' }}">{{ 'Active' if c.is_active else 'Off' }}</span></td>
           <td><form method="POST" action="{{ url_for('staff.booking_config_class_toggle', class_id=c.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline btn-sm">Toggle</button></form></td>
         </tr>
         {% endfor %}

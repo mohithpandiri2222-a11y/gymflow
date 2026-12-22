@@ -4,22 +4,30 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}GymFlow{% endblock %} — {{ gym.name if gym else 'GymFlow' }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Source+Code+Pro:wght@500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/gymflow.css') }}">
   {% block head %}{% endblock %}
 </head>
 <body>
 <header class="public-nav">
   <a href="{{ url_for('public.home') }}" class="public-nav-brand">
-    <span class="brand-mark" style="width:32px;height:32px;font-size:13px;">GF</span>
-    <span>{{ gym.name if gym else 'GymFlow' }}</span>
+    <span class="brand-mark" style="width:32px;height:32px;">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 20 9 4 6 12 2 12"/></svg>
+    </span>
+    <span>
+      GymFlow
+      <small>{{ gym.name if gym else 'Fitness Studio' }}</small>
+    </span>
   </a>
   <nav class="public-nav-links">
     <a href="{{ url_for('public.home') }}">Home</a>
     <a href="{{ url_for('public.book') }}">Book Session</a>
     <a href="{{ url_for('public.member_portal') if session.get('member_id') else url_for('public.member_login') }}">
-      {{ 'My Membership' if session.get('member_id') else 'Member Login' }}
+      {{ 'My Membership' if session.get('member_id') else 'Member Pass' }}
     </a>
-    <a href="{{ url_for('staff.login') }}" class="btn btn-primary btn-sm">Staff Login</a>
+    <a href="{{ url_for('staff.login') }}" class="btn btn-lime btn-sm">Staff Login</a>
   </nav>
 </header>
 <div class="public-wrap">

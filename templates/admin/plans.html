@@ -4,7 +4,7 @@
 <div class="page-head">
   <div>
     <h1 class="page-title">Membership Plans</h1>
-    <p class="page-subtitle">Configurable durations and prices for offline reception enrollment.</p>
+    <p class="page-subtitle">Standardized pricing tiers for reception billing. Full plan payment is required to activate.</p>
   </div>
 </div>
 
@@ -18,43 +18,47 @@
     <div class="field"><label>Duration (Days, fallback)</label><input type="number" name="duration_days" min="0" value="30"></div>
     <div class="field"><label>Price ({{ gym.currency_symbol }}) *</label><input type="number" step="0.01" min="0" name="price_amount" required></div>
     <div class="field"><label>Description</label><input name="description" placeholder="Access benefits"></div>
-    <div class="field" style="justify-content:flex-end;"><button type="submit" class="btn btn-primary">+ Create Plan</button></div>
+    <div class="field" style="justify-content:flex-end;"><button type="submit" class="btn btn-lime">+ Create Plan</button></div>
   </form>
 </div>
 {% endif %}
 
 <div class="grid-3">
   {% for p in plans %}
-  <div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px;">
-      <div>
-        <h3 style="font-size:17px; font-weight:800;">{{ p.name }}</h3>
-        <div style="font-size:24px; font-weight:800; color:var(--brand); margin:4px 0;">{{ gym.currency_symbol }}{{ "%.2f"|format(p.price_amount) }}</div>
-      </div>
-      <span class="badge {{ 'badge-active' if p.is_active else 'badge-expired' }}">{{ 'Active' if p.is_active else 'Inactive' }}</span>
-    </div>
-    <p style="font-size:13px; color:var(--muted); margin-bottom:12px;">
-      Duration: {{ p.duration_months }} mo ({{ p.duration_days }} days)<br>{{ p.description or '—' }}
-    </p>
-    {% if staff.role == 'owner' %}
-    <details>
-      <summary style="font-size:12.5px; color:var(--brand); font-weight:600; cursor:pointer; margin-bottom:8px;">Edit Plan</summary>
-      <form method="POST" action="{{ url_for('staff.plans_update', plan_id=p.id) }}" style="display:flex; flex-direction:column; gap:8px; margin-top:8px;">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="field"><label>Name</label><input name="name" value="{{ p.name }}" required></div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-          <div class="field"><label>Months</label><input type="number" name="duration_months" value="{{ p.duration_months }}"></div>
-          <div class="field"><label>Days</label><input type="number" name="duration_days" value="{{ p.duration_days }}"></div>
+  <div class="card" style="display:flex; flex-direction:column; justify-content:space-between;">
+    <div>
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:10px;">
+        <div>
+          <h3 style="font-size:16px; font-weight:700; color:var(--ink);">{{ p.name }}</h3>
+          <div class="tnum" style="font-size:26px; font-weight:700; color:var(--ink); margin:6px 0 2px; letter-spacing:-0.025em;">{{ gym.currency_symbol }}{{ "%.0f"|format(p.price_amount) }}</div>
         </div>
-        <div class="field"><label>Price</label><input type="number" step="0.01" name="price_amount" value="{{ p.price_amount }}" required></div>
-        <div class="field"><label>Description</label><input name="description" value="{{ p.description }}"></div>
-        <button type="submit" class="btn btn-dark btn-sm">Save Changes</button>
+        <span class="badge badge-dot {{ 'badge-active' if p.is_active else 'badge-none' }}">{{ 'Active' if p.is_active else 'Inactive' }}</span>
+      </div>
+      <p style="font-size:13px; color:var(--muted); margin-bottom:14px;">
+        <span class="tnum" style="color:var(--ink); font-weight:600;">{{ p.duration_months }} mo</span> ({{ p.duration_days }} days)<br>{{ p.description or '—' }}
+      </p>
+    </div>
+    {% if staff.role == 'owner' %}
+    <div style="padding-top:12px; border-top:1px solid var(--border);">
+      <details>
+        <summary style="font-size:12.5px; color:var(--ink); font-weight:600; cursor:pointer; margin-bottom:8px;">Edit Plan</summary>
+        <form method="POST" action="{{ url_for('staff.plans_update', plan_id=p.id) }}" class="form-stack" style="margin-top:8px;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="field"><label>Name</label><input name="name" value="{{ p.name }}" required></div>
+          <div class="form-row-2">
+            <div class="field"><label>Months</label><input type="number" name="duration_months" value="{{ p.duration_months }}"></div>
+            <div class="field"><label>Days</label><input type="number" name="duration_days" value="{{ p.duration_days }}"></div>
+          </div>
+          <div class="field"><label>Price</label><input type="number" step="0.01" name="price_amount" value="{{ p.price_amount }}" required></div>
+          <div class="field"><label>Description</label><input name="description" value="{{ p.description }}"></div>
+          <button type="submit" class="btn btn-dark btn-sm">Save Changes</button>
+        </form>
+      </details>
+      <form method="POST" action="{{ url_for('staff.plans_toggle', plan_id=p.id) }}" class="mt-12">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn {% if p.is_active %}btn-outline{% else %}btn-dark{% endif %} btn-sm" style="width:100%;">{{ 'Deactivate Plan' if p.is_active else 'Activate Plan' }}</button>
       </form>
-    </details>
-    <form method="POST" action="{{ url_for('staff.plans_toggle', plan_id=p.id) }}" class="mt-16">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button class="btn btn-outline btn-sm" style="width:100%;">{{ 'Deactivate Plan' if p.is_active else 'Activate Plan' }}</button>
-    </form>
+    </div>
     {% endif %}
   </div>
   {% endfor %}

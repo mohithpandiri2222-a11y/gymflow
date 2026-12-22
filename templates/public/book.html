@@ -1,14 +1,13 @@
 {% extends "base_public.html" %}
 {% block title %}Book a Session{% endblock %}
 {% block content %}
-<div class="page-head">
-  <div>
-    <h1 class="page-title">Book a Gym Session</h1>
-    <p class="page-subtitle">No account required — book instantly with your name and phone number.</p>
-  </div>
+<div class="card mb-20" style="max-width:860px; margin:0 auto 20px;">
+  <span class="badge badge-info" style="margin-bottom:8px;">Online Class &amp; Session Booking</span>
+  <h1 class="page-title">Reserve Your Studio Spot</h1>
+  <p class="page-subtitle">Book your slot online — no account required. All membership &amp; drop-in payments are settled at reception via Cash or UPI.</p>
 </div>
 
-<form method="POST" action="{{ url_for('public.book_create') }}" class="card" id="bookingForm">
+<form method="POST" action="{{ url_for('public.book_create') }}" class="card" id="bookingForm" style="max-width:860px; margin:0 auto;">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="start_time" id="selectedStartTime" required>
   <input type="hidden" name="class_id" id="selectedClassId">
@@ -46,19 +45,21 @@
   </div>
 
   <div class="mb-20">
-    <label style="font-size:12px; font-weight:700; color:#334155; display:block; margin-bottom:8px;">Available Time Slots</label>
+    <label style="font-size:12px; font-weight:600; color:var(--ink-subtle); display:block; margin-bottom:8px;">Available Time Slots</label>
     <div id="slotsContainer" class="slot-grid">
       <div style="color:var(--muted); font-size:13px;">Choose a category and date to see live availability.</div>
     </div>
   </div>
 
+  <hr style="border:none; border-top:1px solid var(--border); margin:20px 0;">
+  <h2 class="card-title" style="margin-bottom:12px;">Confirm Your Details</h2>
   <div class="form-grid mb-20">
     <div class="field">
       <label for="customerName">Your Full Name</label>
       <input type="text" id="customerName" name="customer_name" required value="{{ member.full_name if member else '' }}" placeholder="e.g. Rahul Kumar">
     </div>
     <div class="field">
-      <label for="phone">Phone Number</label>
+      <label for="phone">WhatsApp Phone Number</label>
       <input type="text" id="phone" name="phone" required value="{{ member.phone if member else '' }}" placeholder="+91 98765 43210">
     </div>
     <div class="field">
@@ -68,8 +69,8 @@
   </div>
 
   <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-    <small style="color:var(--muted);">Note: Bookings reserve a slot only. Paid memberships are activated at reception after payment confirmation.</small>
-    <button type="submit" class="btn btn-primary btn-lg" id="submitBookingBtn" disabled>Confirm Booking</button>
+    <small style="color:var(--muted);">Bookings reserve a slot only. Paid memberships activate at reception after full payment.</small>
+    <button type="submit" class="btn btn-lime btn-lg" id="submitBookingBtn" disabled>Confirm Booking</button>
   </div>
 </form>
 {% endblock %}
@@ -114,7 +115,7 @@
     const resp = await fetch(`/api/book/availability?${params.toString()}`);
     const data = await resp.json();
     if (!data.slots || data.slots.length === 0) {
-      slotsBox.innerHTML = '<div style="color:var(--danger);font-size:13px;">No available slots for this selection. Please try another date.</div>';
+      slotsBox.innerHTML = '<div style="color:var(--danger-text);font-size:13px;">No available slots for this selection. Please try another date.</div>';
       return;
     }
     slotsBox.innerHTML = '';

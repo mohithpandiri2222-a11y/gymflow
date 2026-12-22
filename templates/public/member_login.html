@@ -3,9 +3,9 @@
 {% block content %}
 <div class="grid-2" style="max-width:900px; margin:16px auto;">
   <div class="card">
-    <h2 class="card-title">Member Sign In</h2>
-    <p style="font-size:13px; color:var(--muted); margin-bottom:16px;">Check membership status, expiry, bookings, and your QR pass.</p>
-    <form method="POST" action="{{ url_for('public.member_login') }}" style="display:flex; flex-direction:column; gap:14px;">
+    <h2 class="card-title" style="margin-bottom:2px;">Member Sign In</h2>
+    <p class="card-desc mb-16">Check membership status, expiry, bookings, and your QR pass.</p>
+    <form method="POST" action="{{ url_for('public.member_login') }}" class="form-stack">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="field">
         <label>Phone Number, Email, or Member ID (e.g. GF-000001)</label>
@@ -15,14 +15,14 @@
         <label>Password</label>
         <input type="password" name="password" required placeholder="Your password">
       </div>
-      <button type="submit" class="btn btn-dark btn-lg">Sign In</button>
+      <button type="submit" class="btn btn-dark btn-lg" style="width:100%;">Sign In</button>
     </form>
   </div>
 
   <div class="card">
-    <h2 class="card-title">New Member Registration</h2>
-    <p style="font-size:13px; color:var(--muted); margin-bottom:16px;">Create your GymFlow member profile. Visit reception to select a plan & activate it with offline payment.</p>
-    <form method="POST" action="{{ url_for('public.member_register') }}" style="display:flex; flex-direction:column; gap:14px;">
+    <h2 class="card-title" style="margin-bottom:2px;">New Member Registration</h2>
+    <p class="card-desc mb-16">Create your GymFlow profile. Visit reception to select a plan &amp; activate with offline payment.</p>
+    <form method="POST" action="{{ url_for('public.member_register') }}" class="form-stack">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="field">
         <label>Full Name</label>
@@ -40,7 +40,7 @@
         <label>Create Password (min 6 chars)</label>
         <input type="password" name="password" required minlength="6">
       </div>
-      <button type="submit" class="btn btn-primary btn-lg">Create Member Account</button>
+      <button type="submit" class="btn btn-lime btn-lg" style="width:100%;">Create Member Account</button>
     </form>
   </div>
 </div>

@@ -8,7 +8,7 @@
   </div>
 </div>
 
-<div class="card mb-20">
+<div class="card mb-16">
   <h2 class="card-title">Add Staff Account</h2>
   <form method="POST" action="{{ url_for('staff.staff_create') }}" class="form-grid">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -17,7 +17,7 @@
     <div class="field"><label>Phone</label><input name="phone"></div>
     <div class="field"><label>Role</label><select name="role"><option value="receptionist">Receptionist</option><option value="owner">Owner</option></select></div>
     <div class="field"><label>Password (min 8 chars) *</label><input type="password" name="password" minlength="8" required></div>
-    <div class="field" style="justify-content:flex-end;"><button type="submit" class="btn btn-primary">+ Create Account</button></div>
+    <div class="field" style="justify-content:flex-end;"><button type="submit" class="btn btn-lime">+ Create Account</button></div>
   </form>
 </div>
 
@@ -30,8 +30,8 @@
       <td><strong>{{ u.full_name }}</strong></td>
       <td>{{ u.email }}</td>
       <td><span class="badge badge-info">{{ u.role }}</span></td>
-      <td><span class="badge {{ 'badge-active' if u.is_active else 'badge-expired' }}">{{ 'Active' if u.is_active else 'Disabled' }}</span></td>
-      <td>{{ u.created_at[:10] if u.created_at else '—' }}</td>
+      <td><span class="badge badge-dot {{ 'badge-active' if u.is_active else 'badge-none' }}">{{ 'Active' if u.is_active else 'Disabled' }}</span></td>
+      <td class="tnum">{{ u.created_at[:10] if u.created_at else '—' }}</td>
       <td>
         {% if u.id != staff.id %}
         <form method="POST" action="{{ url_for('staff.staff_toggle', user_id=u.id) }}">
