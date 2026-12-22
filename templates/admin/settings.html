@@ -114,6 +114,57 @@
 
 <div class="grid-2 mb-20">
   <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <h2 class="card-title" style="margin:0;">Interactive Quick Reply Templates</h2>
+      <span class="badge {{ 'badge-success' if wa_health.templates_status.all_configured else 'badge-warning' }}">
+        {{ wa_health.templates_status.configured_count }}/{{ wa_health.templates_status.total_count }} Configured
+      </span>
+    </div>
+    <div class="table-wrap" style="box-shadow:none; border:none;">
+      <table>
+        <thead><tr><th>Menu Screen</th><th>Env Var</th><th>Status</th></tr></thead>
+        <tbody>
+        {% for key, info in wa_health.templates_status.templates.items() %}
+        <tr>
+          <td>{{ key.replace('_', ' ')|title }}</td>
+          <td style="font-size:11.5px;"><code>{{ info.env_var }}</code></td>
+          <td><span class="badge {{ 'badge-success' if info.configured else 'badge-warning' }}">{{ 'Set' if info.configured else 'Missing' }}</span></td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if not wa_health.templates_status.all_configured %}
+    <small style="color:var(--muted); display:block; margin-top:10px;">
+      Run <code>python scripts/create_whatsapp_templates.py</code> once to create these templates via Twilio Content API. Until configured, plain-text TwiML fallback is used.
+    </small>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">Recent Button Interactions (Masked)</h2>
+    <div class="table-wrap" style="box-shadow:none; border:none;">
+      <table>
+        <thead><tr><th>Phone</th><th>Button ID</th><th>Label</th><th>When</th></tr></thead>
+        <tbody>
+        {% for bi in button_interactions %}
+        <tr>
+          <td>{{ bi.phone_masked }}</td>
+          <td><code>{{ bi.button_payload }}</code></td>
+          <td>{{ bi.button_text }}</td>
+          <td>{{ bi.created_at }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="empty-cell">No button taps recorded yet.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="grid-2 mb-20">
+  <div class="card">
     <h2 class="card-title">Scheduled Job Runs</h2>
     <div class="table-wrap" style="box-shadow:none; border:none;">
       <table>

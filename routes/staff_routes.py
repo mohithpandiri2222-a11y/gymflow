@@ -36,7 +36,7 @@ from services.payment_service import export_payments_csv, get_payment_summary, l
 from services.reminder_service import list_recent_notifications, list_whatsapp_messages
 from services.settings_service import create_staff, get_gym, get_settings, list_staff, toggle_staff_active, update_gym_details, update_settings
 from services.wallet_service import ensure_wallet_pass, is_google_wallet_configured, render_qr_svg, rotate_qr_token, sync_member_pass
-from services.whatsapp_service import get_whatsapp_health, is_whatsapp_configured, retry_message_by_id, send_test_whatsapp
+from services.whatsapp_service import get_recent_button_interactions, get_whatsapp_health, is_whatsapp_configured, retry_message_by_id, send_test_whatsapp
 
 staff_bp = Blueprint("staff", __name__, url_prefix="/admin")
 
@@ -664,6 +664,7 @@ def settings():
             job_runs=list_job_runs(gid, 30),
             audit_logs=get_audit_logs(gid, 40),
             wa_messages=list_whatsapp_messages(gid, 50),
+            button_interactions=get_recent_button_interactions(gid, 25),
         ),
     )
 

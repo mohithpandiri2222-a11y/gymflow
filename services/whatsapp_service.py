@@ -151,29 +151,32 @@ def _insert_message_row(
     permanent_failure: int = 0,
     is_promotional: int = 0,
     template_sid: str = "",
+    button_payload: str = "",
     attempts: int = 0,
     next_retry_at: str | None = None,
 ) -> int:
     now_str = gym_now().strftime("%Y-%m-%d %H:%M:%S")
     conn = get_db()
-    cur = conn.execute(
-        """INSERT INTO whatsapp_messages (
-               gym_id, phone, member_id, direction, message_type, body,
-               provider_sid, webhook_message_sid, status, error_code, error_message,
-               permanent_failure, is_promotional, template_sid, attempts,
-               next_retry_at, created_at, updated_at
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-        (
-            gym_id, phone, member_id, direction, message_type, body,
-            provider_sid, webhook_message_sid, status, error_code, error_message,
-            permanent_failure, is_promotional, template_sid, attempts,
-            next_retry_at, now_str, now_str,
-        ),
-    )
-    msg_id = cur.lastrowid
-    conn.commit()
-    conn.close()
-    return msg_id
+    try:
+        cur = conn.execute(
+            """INSERT INTO whatsapp_messages (
+                   gym_id, phone, member_id, direction, message_type, body,
+                   provider_sid, webhook_message_sid, status, error_code, error_message,
+                   permanent_failure, is_promotional, template_sid, button_payload, attempts,
+                   next_retry_at, created_at, updated_at
+               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                gym_id, phone, member_id, direction, message_type, body,
+                provider_sid, webhook_message_sid, status, error_code, error_message,
+                permanent_failure, is_promotional, template_sid, button_payload, attempts,
+                next_retry_at, now_str, now_str,
+            ),
+        )
+        msg_id = cur.lastrowid
+        conn.commit()
+        return msg_id
+    finally:
+        conn.close()
 
 
 def send_and_log_whatsapp(
@@ -275,6 +278,7 @@ def log_inbound_whatsapp(
     body: str,
     member_id: int | None = None,
     webhook_message_sid: str = "",
+    button_payload: str = "",
 ) -> tuple[int | None, bool]:
     """
     Persist inbound webhook message idempotently using Twilio MessageSid.
@@ -282,15 +286,61 @@ def log_inbound_whatsapp(
     """
     clean = normalize_phone(phone)
     sid = (webhook_message_sid or "").strip()
+    payload = (button_payload or "").strip()[:200]
+    mtype = "button_tap" if payload else "command"
     try:
         msg_id = _insert_message_row(
-            gym_id, clean, member_id, "inbound", "command", body,
+            gym_id, clean, member_id, "inbound", mtype, body,
             status="delivered", provider_sid=sid, webhook_message_sid=sid,
+            button_payload=payload,
         )
         return msg_id, False
     except sqlite3.IntegrityError:
         logger.info("Duplicate inbound webhook ignored (MessageSid=%s)", sid)
         return None, True
+
+
+def has_recent_inbound_session(gym_id: int, phone: str, window_hours: int = 24) -> bool:
+    """Return True if the user sent an inbound WhatsApp message within the last 24 hours."""
+    clean = normalize_phone(phone)
+    if not clean:
+        return False
+    cutoff = (gym_now() - timedelta(hours=window_hours)).strftime("%Y-%m-%d %H:%M:%S")
+    conn = get_db()
+    row = conn.execute(
+        """SELECT 1 FROM whatsapp_messages
+           WHERE gym_id=? AND phone=? AND direction='inbound' AND created_at >= ?
+           LIMIT 1""",
+        (gym_id, clean, cutoff),
+    ).fetchone()
+    conn.close()
+    return row is not None
+
+
+def get_recent_button_interactions(gym_id: int, limit: int = 25) -> list[dict]:
+    """Return recent button taps with masked phone numbers (no full PII exposed)."""
+    conn = get_db()
+    rows = conn.execute(
+        """SELECT id, phone, button_payload, body, status, created_at
+           FROM whatsapp_messages
+           WHERE gym_id=? AND direction='inbound' AND button_payload != ''
+           ORDER BY id DESC LIMIT ?""",
+        (gym_id, limit),
+    ).fetchall()
+    conn.close()
+    results = []
+    for r in rows:
+        p = r["phone"] or ""
+        masked = f"***{p[-4:]}" if len(p) >= 4 else "****"
+        results.append({
+            "id": r["id"],
+            "phone_masked": masked,
+            "button_payload": r["button_payload"],
+            "button_text": r["body"],
+            "status": r["status"],
+            "created_at": r["created_at"],
+        })
+    return results
 
 
 def log_twiml_reply(gym_id: int, phone: str, body: str, member_id: int | None = None) -> int:
@@ -543,6 +593,7 @@ def get_whatsapp_health(gym_id: int) -> dict:
     conn.close()
     return {
         **cfg,
+        "templates_status": Config.whatsapp_templates_status(),
         "gym_enabled": bool(settings.get("whatsapp_enabled", 1)),
         "total_sent": counts.get("sent", 0) + counts.get("delivered", 0) + counts.get("read", 0),
         "delivered": counts.get("delivered", 0) + counts.get("read", 0),

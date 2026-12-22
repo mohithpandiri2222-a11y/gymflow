@@ -4,8 +4,15 @@ from twilio.twiml.messaging_response import MessagingResponse
 from config import Config
 from db.connection import get_default_gym_id, normalize_phone
 from services.member_service import get_member_by_phone
-from services.whatsapp_bot_service import handle_whatsapp_command
-from services.whatsapp_service import log_inbound_whatsapp, log_twiml_reply, update_delivery_status
+from services.whatsapp_bot_service import handle_whatsapp_event
+from services.whatsapp_service import (
+    has_recent_inbound_session,
+    is_whatsapp_configured,
+    log_inbound_whatsapp,
+    log_twiml_reply,
+    send_and_log_whatsapp,
+    update_delivery_status,
+)
 
 logger = logging.getLogger(__name__)
 webhook_bp = Blueprint("webhook", __name__)
@@ -39,7 +46,9 @@ def _twiml_xml(message: str = "") -> Response:
 def whatsapp_webhook():
     """
     Deterministic Twilio WhatsApp incoming webhook — NO AI / NO LLM.
-    Verifies Twilio signature, deduplicates via MessageSid, and returns valid TwiML.
+    Supports BOTH real Quick Reply ButtonPayload/ButtonText taps AND typed commands.
+    Verifies Twilio signature, deduplicates via MessageSid, and dispatches Content API
+    Quick Reply buttons when configured (falling back cleanly to plain-text TwiML).
     """
     expected_url = Config.TWILIO_WEBHOOK_URL or request.url
     if not _verify_twilio_signature(expected_url):
@@ -47,6 +56,8 @@ def whatsapp_webhook():
 
     from_number = request.form.get("From", "").strip()
     body = request.form.get("Body", "")
+    button_payload = request.form.get("ButtonPayload", "").strip()
+    button_text = request.form.get("ButtonText", "").strip()
     message_sid = request.form.get("MessageSid", "").strip()
 
     if not from_number:
@@ -58,16 +69,54 @@ def whatsapp_webhook():
         return _twiml_xml("We could not verify your WhatsApp phone number.")
 
     member = get_member_by_phone(gym_id, phone)
+    member_id = member["id"] if member else None
     _, is_duplicate = log_inbound_whatsapp(
-        gym_id, phone, body.strip(), member_id=member["id"] if member else None, webhook_message_sid=message_sid
+        gym_id,
+        phone,
+        (button_text or body).strip(),
+        member_id=member_id,
+        webhook_message_sid=message_sid,
+        button_payload=button_payload,
     )
     if is_duplicate:
-        # Idempotent: return empty 200 TwiML without re-running the command
         return _twiml_xml()
 
-    reply = handle_whatsapp_command(gym_id, phone, body)
-    log_twiml_reply(gym_id, phone, reply, member_id=member["id"] if member else None)
-    return _twiml_xml(reply)
+    resp = handle_whatsapp_event(
+        gym_id,
+        phone,
+        body_text=body,
+        button_payload=button_payload,
+        button_text=button_text,
+    )
+
+    # Dispatch real interactive Quick Reply buttons via Twilio Content API if configured
+    template_sid = resp.get("template_sid") or ""
+    if template_sid and is_whatsapp_configured() and has_recent_inbound_session(gym_id, phone):
+        send_res = send_and_log_whatsapp(
+            gym_id,
+            phone,
+            resp["text"],
+            member_id=member_id,
+            message_type="interactive_reply",
+            bypass_opt_out=True,  # Direct reply to user-initiated message
+            template_sid=template_sid,
+            content_variables=resp.get("content_variables") or {},
+        )
+        if send_res["status"] == "sent":
+            return _twiml_xml()  # Sent interactively; return empty 200 TwiML
+        logger.warning(
+            "Interactive template send failed (key=%s, status=%s); falling back to TwiML text.",
+            resp.get("template_key"),
+            send_res["status"],
+        )
+    elif resp.get("template_key") and not template_sid:
+        logger.info(
+            "Content Template SID not configured for '%s'; replying with plain-text TwiML fallback.",
+            resp.get("template_key"),
+        )
+
+    log_twiml_reply(gym_id, phone, resp["text"], member_id=member_id)
+    return _twiml_xml(resp["text"])
 
 
 @webhook_bp.route("/whatsapp-status", methods=["POST"])

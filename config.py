@@ -3,7 +3,7 @@ import os
 import secrets
 from dotenv import load_dotenv
 
-load_dotenv()
+load_dotenv(encoding="utf-8-sig")
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +47,39 @@ class Config:
     TWILIO_WEBHOOK_URL = os.getenv("TWILIO_WEBHOOK_URL", "").strip().rstrip("/")
     TWILIO_VALIDATE_SIGNATURE = _parse_bool(os.getenv("TWILIO_VALIDATE_SIGNATURE"), True)
     ADMIN_PHONE = os.getenv("ADMIN_PHONE", "").strip()
+
+    # Twilio Content Template SIDs for REAL WhatsApp Quick Reply interactive buttons
+    TWILIO_CONTENT_SID_MAIN_MENU = os.getenv("TWILIO_CONTENT_SID_MAIN_MENU", "").strip()
+    TWILIO_CONTENT_SID_MEMBERSHIP = os.getenv("TWILIO_CONTENT_SID_MEMBERSHIP", "").strip()
+    TWILIO_CONTENT_SID_BOOKINGS = os.getenv("TWILIO_CONTENT_SID_BOOKINGS", "").strip()
+    TWILIO_CONTENT_SID_MORE_OPTIONS = os.getenv("TWILIO_CONTENT_SID_MORE_OPTIONS", "").strip()
+    TWILIO_CONTENT_SID_NOTIFICATIONS = os.getenv("TWILIO_CONTENT_SID_NOTIFICATIONS", "").strip()
+    TWILIO_CONTENT_SID_CANCEL_CONFIRM = os.getenv("TWILIO_CONTENT_SID_CANCEL_CONFIRM", "").strip()
+
+    @classmethod
+    def whatsapp_templates_status(cls) -> dict:
+        mapping = {
+            "main_menu": ("TWILIO_CONTENT_SID_MAIN_MENU", cls.TWILIO_CONTENT_SID_MAIN_MENU),
+            "membership_result": ("TWILIO_CONTENT_SID_MEMBERSHIP", cls.TWILIO_CONTENT_SID_MEMBERSHIP),
+            "bookings_result": ("TWILIO_CONTENT_SID_BOOKINGS", cls.TWILIO_CONTENT_SID_BOOKINGS),
+            "more_options": ("TWILIO_CONTENT_SID_MORE_OPTIONS", cls.TWILIO_CONTENT_SID_MORE_OPTIONS),
+            "notifications": ("TWILIO_CONTENT_SID_NOTIFICATIONS", cls.TWILIO_CONTENT_SID_NOTIFICATIONS),
+            "cancel_confirm": ("TWILIO_CONTENT_SID_CANCEL_CONFIRM", cls.TWILIO_CONTENT_SID_CANCEL_CONFIRM),
+        }
+        items = {}
+        missing = []
+        for key, (env_name, val) in mapping.items():
+            ok = bool(val and val.startswith("HX") and "REPLACE" not in val.upper())
+            items[key] = {"env_var": env_name, "configured": ok}
+            if not ok:
+                missing.append(env_name)
+        return {
+            "templates": items,
+            "configured_count": len(mapping) - len(missing),
+            "total_count": len(mapping),
+            "all_configured": len(missing) == 0,
+            "missing_vars": missing,
+        }
 
     @classmethod
     def whatsapp_config_status(cls) -> dict:

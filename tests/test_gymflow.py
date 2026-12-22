@@ -440,7 +440,8 @@ class GymFlowComprehensiveTests(unittest.TestCase):
 
         conn = get_db()
         tables = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").fetchall()]
-        self.assertEqual(len(tables), 17)
+        self.assertEqual(len(tables), 18)
+        self.assertIn("whatsapp_bot_states", tables)
         self.assertNotIn("whatsapp_sessions", tables)
         conn.close()
 

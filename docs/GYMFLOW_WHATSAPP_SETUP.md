@@ -61,7 +61,36 @@ If Twilio credentials are missing, **Admin → Settings & Logs** honestly displa
 
 ---
 
-## 5. Delivery Tracking, Retries & Security
+## 6. Interactive Quick Reply Buttons (Twilio Content API)
+
+GymFlow supports **real tappable WhatsApp Quick Reply buttons** (max 3 buttons per menu, titles ≤ 20 characters, stable uppercase `ButtonPayload` IDs) using Twilio's official Content API (`twilio/quick-reply`).
+
+### Option A — Create All 6 Templates Automatically (Recommended)
+Run once with your Twilio credentials configured in `.env`:
+```bash
+python scripts/create_whatsapp_templates.py
+```
+It prints 6 `TWILIO_CONTENT_SID_*=HX...` lines. Paste them into `.env` and restart GymFlow.
+
+### Option B — Create Manually in Twilio Content Template Builder
+1. Open **Twilio Console → Messaging → Content Template Builder → Create new**.
+2. Choose **Content type: Quick Reply** (`twilio/quick-reply`), Language: `en`.
+3. Create these 6 templates with exact button IDs:
+
+| Env Var | Template Body | Buttons (`Title` → `ID`) |
+|---|---|---|
+| `TWILIO_CONTENT_SID_MAIN_MENU` | `Welcome to {{1}}!\n\nHow can we help you today?` | `My Membership` → `GF_MENU_MEMBERSHIP`, `My Bookings` → `GF_MENU_BOOKINGS`, `More Options` → `GF_MENU_MORE` |
+| `TWILIO_CONTENT_SID_MEMBERSHIP` | `{{1}}` | `Main Menu` → `GF_MAIN_MENU`, `My Bookings` → `GF_MENU_BOOKINGS`, `Contact Reception` → `GF_CONTACT_RECEPTION` |
+| `TWILIO_CONTENT_SID_BOOKINGS` | `{{1}}` | `Cancel Booking` → `GF_CANCEL_START`, `Main Menu` → `GF_MAIN_MENU`, `Contact Reception` → `GF_CONTACT_RECEPTION` |
+| `TWILIO_CONTENT_SID_MORE_OPTIONS` | `{{1}}` | `Cancel Booking` → `GF_CANCEL_START`, `Notifications` → `GF_NOTIFICATIONS`, `Contact Reception` → `GF_CONTACT_RECEPTION` |
+| `TWILIO_CONTENT_SID_NOTIFICATIONS` | `{{1}}` | `Stop Notifications` → `GF_OPT_OUT`, `Enable Alerts` → `GF_OPT_IN`, `Main Menu` → `GF_MAIN_MENU` |
+| `TWILIO_CONTENT_SID_CANCEL_CONFIRM` | `{{1}}` | `Confirm Cancel` → `GF_CANCEL_CONFIRM`, `Keep Booking` → `GF_CANCEL_ABORT`, `Main Menu` → `GF_MAIN_MENU` |
+
+### Session Window & Approval Rules
+- **Inside 24-hour customer-service window (including Twilio Sandbox replies):** Unapproved `twilio/quick-reply` Content Templates can be sent immediately in reply to a user's message.
+- **Outside 24-hour window (business-initiated notifications):** Templates must be submitted for **Meta WhatsApp approval** in Twilio Console.
+- If a Content SID is missing or an API call fails, GymFlow logs a clear warning and falls back cleanly to plain-text TwiML (never sends fake buttons). Typed commands (`STATUS`, `BOOKINGS`, `CANCEL <ID>`, `STOP`, `OPTIN`) remain 100% supported.
+
 
 - **Statuses:** `QUEUED`, `SENT` (Twilio accepted — not yet delivered), `DELIVERED`, `READ`, `FAILED`, `SKIPPED`. Status callbacks never downgrade `delivered`/`read` back to `sent`.
 - **Retries:** Temporary failures retry with exponential backoff (`15m → 60m → 240m`, max 3 attempts) and respect member opt-out. Permanent Twilio error codes (`21211`, `21614`, `63016`, `63024`, etc.) are flagged `permanent_failure=1` and excluded from automatic and manual retries.

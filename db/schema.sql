@@ -272,6 +272,7 @@ CREATE TABLE IF NOT EXISTS whatsapp_messages (
     permanent_failure INTEGER NOT NULL DEFAULT 0,
     is_promotional INTEGER NOT NULL DEFAULT 0,
     template_sid TEXT DEFAULT '',
+    button_payload TEXT DEFAULT '',
     attempts INTEGER NOT NULL DEFAULT 0,
     next_retry_at DATETIME,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -280,6 +281,16 @@ CREATE TABLE IF NOT EXISTS whatsapp_messages (
     FOREIGN KEY (member_id) REFERENCES members(id)
 );
 CREATE INDEX IF NOT EXISTS idx_wa_status ON whatsapp_messages(status, next_retry_at);
+
+CREATE TABLE IF NOT EXISTS whatsapp_bot_states (
+    phone TEXT PRIMARY KEY,
+    gym_id INTEGER NOT NULL,
+    state TEXT NOT NULL DEFAULT 'idle',
+    context_json TEXT NOT NULL DEFAULT '{}',
+    expires_at DATETIME NOT NULL,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (gym_id) REFERENCES gyms(id)
+);
 
 CREATE TABLE IF NOT EXISTS notification_logs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

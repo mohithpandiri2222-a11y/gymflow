@@ -178,6 +178,7 @@ def _migrate_whatsapp_schema(conn: sqlite3.Connection) -> None:
             ("permanent_failure", "INTEGER NOT NULL DEFAULT 0"),
             ("is_promotional", "INTEGER NOT NULL DEFAULT 0"),
             ("template_sid", "TEXT DEFAULT ''"),
+            ("button_payload", "TEXT DEFAULT ''"),
             ("updated_at", "DATETIME"),
         ):
             if col not in wa_cols:
@@ -187,6 +188,20 @@ def _migrate_whatsapp_schema(conn: sqlite3.Connection) -> None:
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_wa_webhook_sid ON whatsapp_messages(webhook_message_sid) WHERE webhook_message_sid != ''"
         )
         conn.commit()
+
+    # Ensure expiring bot state table exists on migrated DBs
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS whatsapp_bot_states (
+            phone TEXT PRIMARY KEY,
+            gym_id INTEGER NOT NULL,
+            state TEXT NOT NULL DEFAULT 'idle',
+            context_json TEXT NOT NULL DEFAULT '{}',
+            expires_at DATETIME NOT NULL,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (gym_id) REFERENCES gyms(id)
+        )"""
+    )
+    conn.commit()
 
 
 def init_db(db_path: str | None = None, seed: bool = True) -> None:
