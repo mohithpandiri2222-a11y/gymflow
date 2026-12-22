@@ -64,6 +64,32 @@
 </div>
 
 <div class="card mb-16">
+  <div class="card-header" style="align-items:center;">
+    <div>
+      <h2 class="card-title">Scheduled Job Runs</h2>
+      <p class="card-desc">Trigger reminders or retry failed WhatsApp deliveries manually.</p>
+    </div>
+    <div class="actions-row">
+      <form method="POST" action="{{ url_for('staff.settings_run_job', job_name='expiry_reminders') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline btn-sm">Run Expiry Reminders</button></form>
+      <form method="POST" action="{{ url_for('staff.settings_run_job', job_name='inactivity_reminders') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline btn-sm">Run Inactivity Reminders</button></form>
+      <form method="POST" action="{{ url_for('staff.settings_run_job', job_name='whatsapp_retries') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-dark btn-sm">Retry Failed WA</button></form>
+    </div>
+  </div>
+  <div class="table-wrap table-bare">
+    <table>
+      <thead><tr><th>Job</th><th>Status</th><th>Processed</th><th>Failed</th><th>Started</th></tr></thead>
+      <tbody>
+      {% for j in job_runs %}
+      <tr><td>{{ j.job_name }}</td><td><span class="badge badge-{{ j.status }}">{{ j.status }}</span></td><td class="tnum">{{ j.items_processed }}</td><td class="tnum">{{ j.items_failed }}</td><td class="tnum">{{ j.started_at }}</td></tr>
+      {% else %}
+      <tr><td colspan="5" class="empty-cell">No job runs recorded yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card mb-16">
   <h2 class="card-title">Recent WhatsApp Messages</h2>
   <div class="table-wrap table-bare">
     <table>
@@ -90,32 +116,6 @@
       </tr>
       {% else %}
       <tr><td colspan="7" class="empty-cell">No WhatsApp messages logged yet.</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</div>
-
-<div class="card mb-16">
-  <div class="card-header" style="align-items:center;">
-    <div>
-      <h2 class="card-title">Scheduled Job Runs</h2>
-      <p class="card-desc">Trigger reminders or retry failed WhatsApp deliveries manually.</p>
-    </div>
-    <div class="actions-row">
-      <form method="POST" action="{{ url_for('staff.settings_run_job', job_name='expiry_reminders') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline btn-sm">Run Expiry Reminders</button></form>
-      <form method="POST" action="{{ url_for('staff.settings_run_job', job_name='inactivity_reminders') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline btn-sm">Run Inactivity Reminders</button></form>
-      <form method="POST" action="{{ url_for('staff.settings_run_job', job_name='whatsapp_retries') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-dark btn-sm">Retry Failed WA</button></form>
-    </div>
-  </div>
-  <div class="table-wrap table-bare">
-    <table>
-      <thead><tr><th>Job</th><th>Status</th><th>Processed</th><th>Failed</th><th>Started</th></tr></thead>
-      <tbody>
-      {% for j in job_runs %}
-      <tr><td>{{ j.job_name }}</td><td><span class="badge badge-{{ j.status }}">{{ j.status }}</span></td><td class="tnum">{{ j.items_processed }}</td><td class="tnum">{{ j.items_failed }}</td><td class="tnum">{{ j.started_at }}</td></tr>
-      {% else %}
-      <tr><td colspan="5" class="empty-cell">No job runs recorded yet.</td></tr>
       {% endfor %}
       </tbody>
     </table>
