@@ -17,7 +17,7 @@
   <form method="POST" action="{{ url_for('staff.bookings_create') }}" class="form-grid">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="field"><label>Customer Name *</label><input name="customer_name" required></div>
-    <div class="field"><label>Phone *</label><input name="phone" required placeholder="+91 ..."></div>
+    <div class="field"><label>Phone *</label><input type="tel" inputmode="tel" name="phone" required placeholder="+91 ..."></div>
     <div class="field">
       <label>Category *</label>
       <select name="category_id" required>
@@ -62,12 +62,13 @@
       {% endfor %}
     </select>
   </div>
-  <div class="field" style="flex:1; min-width:160px;"><label>Search</label><input name="search" value="{{ filters.search }}" placeholder="Booking ID, customer, phone"></div>
+  <div class="field" style="flex:1; min-width:160px;"><label>Search</label><input type="search" name="search" value="{{ filters.search }}" placeholder="Booking ID, customer, phone"></div>
   <button type="submit" class="btn btn-dark">Filter</button>
   <a href="{{ url_for('staff.bookings') }}" class="btn btn-outline">Reset</a>
 </form>
 
-<div class="table-wrap">
+<!-- Desktop Table -->
+<div class="desktop-table table-wrap">
   <table>
     <thead><tr><th>Booking ID</th><th>Customer</th><th>Category</th><th>Trainer / Class</th><th>Date</th><th>Time</th><th>Status</th><th>Actions</th></tr></thead>
     <tbody>
@@ -97,5 +98,37 @@
     {% endfor %}
     </tbody>
   </table>
+</div>
+
+<!-- Mobile Booking Cards -->
+<div class="mobile-cards">
+  {% for b in bookings %}
+  <div class="m-card">
+    <div class="m-card-top">
+      <div>
+        <div class="m-card-title">{{ b.customer_name }}</div>
+        <span class="muted-sub mono">{{ b.booking_code }} · {{ b.phone }}</span>
+      </div>
+      <span class="badge badge-dot badge-{{ b.status }}">{{ b.status }}</span>
+    </div>
+    <div class="m-card-meta">
+      <div>Category<strong>{{ b.category_name }}</strong></div>
+      <div>Details<strong>{{ b.class_title or b.trainer_name or '—' }}</strong></div>
+      <div>Date<strong>{{ b.booking_date }}</strong></div>
+      <div>Time<strong>{{ b.start_time }}–{{ b.end_time }}</strong></div>
+    </div>
+    {% if b.status in ('pending','confirmed') %}
+    <div class="m-card-actions">
+      {% if b.status == 'pending' %}
+      <form method="POST" action="{{ url_for('staff.bookings_status', booking_id=b.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="status" value="confirmed"><button class="btn btn-lime btn-sm">Confirm</button></form>
+      {% endif %}
+      <form method="POST" action="{{ url_for('staff.bookings_status', booking_id=b.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="status" value="completed"><button class="btn btn-outline btn-sm">Complete</button></form>
+      <form method="POST" action="{{ url_for('staff.bookings_status', booking_id=b.id) }}" onsubmit="return confirm('Cancel booking {{ b.booking_code }}?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="status" value="cancelled"><button class="btn btn-danger-outline btn-sm">Cancel</button></form>
+    </div>
+    {% endif %}
+  </div>
+  {% else %}
+  <div class="card empty-cell">No bookings found.</div>
+  {% endfor %}
 </div>
 {% endblock %}

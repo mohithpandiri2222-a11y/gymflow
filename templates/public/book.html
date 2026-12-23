@@ -60,7 +60,7 @@
     </div>
     <div class="field">
       <label for="phone">WhatsApp Phone Number</label>
-      <input type="text" id="phone" name="phone" required value="{{ member.phone if member else '' }}" placeholder="+91 98765 43210">
+      <input type="tel" inputmode="tel" id="phone" name="phone" required value="{{ member.phone if member else '' }}" placeholder="+91 98765 43210" autocomplete="tel">
     </div>
     <div class="field">
       <label for="notes">Notes (optional)</label>

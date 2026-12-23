@@ -219,6 +219,42 @@ class PaymentValidationTests(unittest.TestCase):
         self.assertGreater(r3["expiry_date"], first_expiry)
         self.assertEqual(get_dashboard_kpis(self.gid)["total_revenue"], 2000.0)
 
+    # 13. Exact Master Prompt sequence: ₹50 -> Pending ₹950 -> +₹450 -> Pending ₹500 -> +₹500 -> Active
+    def test_13_exact_50_450_500_regression_and_whatsapp_page(self):
+        from services.wallet_service import ensure_wallet_pass
+        m = register_member(self.gid, "Step User", "+919876600013")
+        qr = ensure_wallet_pass(self.gid, m["member_id"])["qr_token"]
+
+        # Payment 1: ₹50
+        p1 = record_payment_and_activate(self.gid, m["member_id"], self.monthly["id"], 50, "cash", 1, notify_whatsapp=False)
+        self.assertEqual((p1["membership_status"], p1["balance_due"]), ("pending_payment", 950.0))
+        self.assertEqual(scan_qr_and_record_attendance(self.gid, qr)["result"], "pending_payment")
+
+        # Payment 2: ₹450 (Total ₹500)
+        p2 = record_payment_and_activate(self.gid, m["member_id"], self.monthly["id"], 450, "upi", 1, notify_whatsapp=False)
+        self.assertEqual((p2["membership_status"], p2["total_paid"], p2["balance_due"]), ("pending_payment", 500.0, 500.0))
+        self.assertEqual(scan_qr_and_record_attendance(self.gid, qr)["result"], "pending_payment")
+
+        # Verify single membership row (no duplicates created)
+        conn = get_db()
+        ms_count = conn.execute("SELECT COUNT(*) FROM memberships WHERE member_id=?", (m["member_id"],)).fetchone()[0]
+        conn.close()
+        self.assertEqual(ms_count, 1)
+
+        # Final Payment 3: ₹500 (Total ₹1,000) -> ACTIVE & attendance allowed
+        p3 = record_payment_and_activate(self.gid, m["member_id"], self.monthly["id"], 500, "cash", 1, notify_whatsapp=False)
+        self.assertEqual((p3["membership_status"], p3["total_paid"], p3["balance_due"]), ("active", 1000.0, 0.0))
+        self.assertTrue(scan_qr_and_record_attendance(self.gid, qr)["attendance_recorded"])
+
+        # Verify /admin/whatsapp requires owner login and renders real DB data
+        self.assertEqual(self.client.get("/admin/whatsapp").status_code, 302)
+        lr = self.client.get("/admin/login")
+        csrf = re.search(r'name="csrf_token"\s+value="([^"]+)"', lr.get_data(as_text=True)).group(1)
+        self.client.post("/admin/login", data={"email": "owner@gymflow.test", "password": "OwnerPass!123", "csrf_token": csrf})
+        wr = self.client.get("/admin/whatsapp")
+        self.assertEqual(wr.status_code, 200)
+        self.assertIn("WhatsApp Notifications", wr.get_data(as_text=True))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

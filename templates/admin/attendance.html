@@ -15,12 +15,13 @@
 <form method="GET" action="{{ url_for('staff.attendance') }}" class="filter-bar">
   <div class="field"><label>From</label><input type="date" name="start_date" value="{{ filters.start_date }}"></div>
   <div class="field"><label>To</label><input type="date" name="end_date" value="{{ filters.end_date }}"></div>
-  <div class="field" style="flex:1; min-width:180px;"><label>Search</label><input name="search" value="{{ filters.search }}" placeholder="Member ID, name, ATT code"></div>
+  <div class="field" style="flex:1; min-width:180px;"><label>Search</label><input type="search" name="search" value="{{ filters.search }}" placeholder="Member ID, name, ATT code"></div>
   <button type="submit" class="btn btn-dark">Filter</button>
   <a href="{{ url_for('staff.attendance') }}" class="btn btn-outline">Reset</a>
 </form>
 
-<div class="table-wrap">
+<!-- Desktop Table -->
+<div class="desktop-table table-wrap">
   <table>
     <thead><tr><th>Attendance ID</th><th>Member</th><th>Date</th><th>Time</th><th>Source</th><th>Validation</th><th>Days Left</th><th>Scanned By</th><th>Notes</th></tr></thead>
     <tbody>
@@ -41,5 +42,28 @@
     {% endfor %}
     </tbody>
   </table>
+</div>
+
+<!-- Mobile Cards -->
+<div class="mobile-cards">
+  {% for r in records %}
+  <div class="m-card">
+    <div class="m-card-top">
+      <div>
+        <a href="{{ url_for('staff.member_profile', member_id=r.member_id) }}" class="m-card-title">{{ r.member_name }}</a>
+        <span class="muted-sub mono">{{ r.attendance_code }} · {{ r.member_code }}</span>
+      </div>
+      <span class="badge badge-dot badge-{{ r.validation_status }}">{{ r.validation_status.replace('_',' ') }}</span>
+    </div>
+    <div class="m-card-meta">
+      <div>Date &amp; Time<strong>{{ r.check_in_date }} · {{ r.check_in_time }}</strong></div>
+      <div>Days Left<strong>{{ r.days_remaining_at_scan }} days</strong></div>
+      <div>Source<strong>{{ r.scan_source.replace('_', ' ') }}</strong></div>
+      <div>Scanned By<strong>{{ r.scanned_by_name or '—' }}</strong></div>
+    </div>
+  </div>
+  {% else %}
+  <div class="card empty-cell">No attendance records found.</div>
+  {% endfor %}
 </div>
 {% endblock %}

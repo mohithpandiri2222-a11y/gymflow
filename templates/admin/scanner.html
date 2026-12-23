@@ -18,6 +18,7 @@
       </div>
       <div class="actions-row">
         <button type="button" id="startCameraBtn" class="btn btn-dark btn-sm">Start Camera</button>
+        <button type="button" id="torchBtn" class="btn btn-outline btn-sm" style="display:none;">Torch Off</button>
         <button type="button" id="stopCameraBtn" class="btn btn-danger-outline btn-sm" style="display:none;">Stop Camera</button>
       </div>
     </div>
@@ -34,6 +35,9 @@
       <div class="scan-input-row">
         <input type="text" id="manualTokenInput" class="mono" placeholder="Paste or scan QR token (e.g. gf_...)">
         <button type="submit" class="btn btn-lime">Verify Check-In</button>
+      </div>
+      <div style="margin-top:8px; font-size:12px; color:var(--muted);">
+        No QR handy? <a href="{{ url_for('staff.members') }}" style="color:var(--ink); font-weight:600; text-decoration:underline;">Search Member by Name or Phone →</a>
       </div>
     </form>
   </div>

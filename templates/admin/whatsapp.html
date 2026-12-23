@@ -1,0 +1,152 @@
+{% extends "base_app.html" %}
+{% block title %}WhatsApp Management{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">WhatsApp Notifications &amp; Delivery</h1>
+    <p class="page-subtitle">Track booking confirmations, payment receipts, expiry reminders, STOP/OPTIN status, and delivery failures accurately.</p>
+  </div>
+  <div class="actions-row">
+    <span class="badge badge-dot {{ 'badge-success' if wa_health.configured else 'badge-warning' }}">
+      {{ (wa_health.sender_masked ~ ' Connected') if wa_health.configured else 'Not Configured' }}
+    </span>
+    <a href="{{ url_for('staff.settings') }}" class="btn btn-outline btn-sm">Settings</a>
+    <form method="POST" action="{{ url_for('staff.settings_run_job', job_name='whatsapp_retries') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-lime btn-sm">Retry Queue</button>
+    </form>
+  </div>
+</div>
+
+<!-- 4 Hero KPI Cards (Real DB Statuses — never claims queued=delivered) -->
+<div class="grid-4 mb-16">
+  <div class="kpi-card">
+    <span class="kpi-label">Total Outbound</span>
+    <span class="kpi-value">{{ wa_health.total_sent }}</span>
+    <span class="kpi-sub">Receipts, bookings &amp; reminders</span>
+  </div>
+  <div class="kpi-card">
+    <span class="kpi-label">Confirmed Delivered</span>
+    <span class="kpi-value">{{ wa_health.delivered }}</span>
+    <span class="kpi-sub">{{ wa_health.read }} read via webhook</span>
+  </div>
+  <div class="kpi-card kpi-warning">
+    <span class="kpi-label">Queued / Skipped</span>
+    <span class="kpi-value">{{ wa_health.pending + wa_health.skipped }}</span>
+    <span class="kpi-sub">{{ wa_health.pending }} queued · {{ wa_health.skipped }} skipped</span>
+  </div>
+  <div class="kpi-card kpi-danger">
+    <span class="kpi-label">Failed Deliveries</span>
+    <span class="kpi-value">{{ wa_health.failed }}</span>
+    <span class="kpi-sub">Opt-in: {{ opt_in_count }} · STOP: {{ opt_out_count }}</span>
+  </div>
+</div>
+
+<!-- Template Status Strip -->
+<div class="card mb-16">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Interactive Template Status</h2>
+      <p class="card-desc">Twilio Content API Quick Reply templates ({{ wa_health.templates_status.configured_count }}/{{ wa_health.templates_status.total_count }} configured)</p>
+    </div>
+    <span class="badge {{ 'badge-success' if wa_health.templates_status.all_configured else 'badge-warning' }}">
+      {{ 'All Set' if wa_health.templates_status.all_configured else 'Incomplete' }}
+    </span>
+  </div>
+  <div class="grid-3">
+    {% for key, info in wa_health.templates_status.templates.items() %}
+    <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--surface-subtle); gap:8px;">
+      <strong style="font-size:13px; color:var(--ink);">{{ key.replace('_', ' ')|title }}</strong>
+      <span class="badge {{ 'badge-active' if info.configured else 'badge-warning' }}">{{ 'CONFIGURED' if info.configured else 'MISSING' }}</span>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- Filterable Activity Log -->
+<div class="card">
+  <div class="card-header" style="align-items:center;">
+    <div>
+      <h2 class="card-title">Recent WhatsApp Activity</h2>
+      <p class="card-desc">Status stays queued/sent until confirmed by webhook delivery callback.</p>
+    </div>
+    <form method="GET" action="{{ url_for('staff.whatsapp_page') }}" style="display:flex; gap:8px; flex-wrap:wrap;">
+      <select name="type" onchange="this.form.submit()" style="height:34px; padding:0 10px; border:1px solid var(--border-strong); border-radius:6px; font-size:12.5px; background:#fff;">
+        <option value="">All Types</option>
+        {% for t in msg_types %}
+        <option value="{{ t }}" {% if filters.type == t %}selected{% endif %}>{{ t.replace('_', ' ')|title }}</option>
+        {% endfor %}
+      </select>
+      <select name="status" onchange="this.form.submit()" style="height:34px; padding:0 10px; border:1px solid var(--border-strong); border-radius:6px; font-size:12.5px; background:#fff;">
+        <option value="">All Statuses</option>
+        {% for s in ('queued','sent','delivered','read','failed','skipped') %}
+        <option value="{{ s }}" {% if filters.status == s %}selected{% endif %}>{{ s|title }}</option>
+        {% endfor %}
+      </select>
+      {% if filters.type or filters.status %}
+      <a href="{{ url_for('staff.whatsapp_page') }}" class="btn btn-outline btn-sm">Reset</a>
+      {% endif %}
+    </form>
+  </div>
+
+  <!-- Desktop Table -->
+  <div class="desktop-table table-wrap table-bare">
+    <table>
+      <thead><tr><th>Time</th><th>Dir</th><th>Phone</th><th>Type</th><th>Summary</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody>
+      {% for w in wa_messages %}
+      <tr>
+        <td class="tnum" style="white-space:nowrap;">{{ w.created_at }}</td>
+        <td>{{ w.direction }}</td>
+        <td class="mono">{{ w.phone }}</td>
+        <td>{{ w.message_type.replace('_', ' ')|title }}</td>
+        <td style="max-width:300px; font-size:12px; color:var(--muted); word-break:break-word;">
+          {% if w.error_message %}<span style="color:var(--danger-text);">{{ w.error_code }} {{ w.error_message }}</span>{% else %}{{ (w.body or '')[:90] }}{% endif %}
+        </td>
+        <td><span class="badge badge-dot badge-{{ w.status }}">{{ w.status }}</span></td>
+        <td>
+          {% if w.direction == 'outbound' and w.status == 'failed' and not w.permanent_failure %}
+          <form method="POST" action="{{ url_for('staff.settings_whatsapp_retry', message_id=w.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-dark btn-sm">Retry</button>
+          </form>
+          {% else %}—{% endif %}
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="empty-cell">No WhatsApp messages match this filter.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Mobile Card View -->
+  <div class="mobile-cards">
+    {% for w in wa_messages %}
+    <div class="m-card" style="box-shadow:none; background:var(--surface-subtle);">
+      <div class="m-card-top">
+        <div>
+          <div class="m-card-title">{{ w.message_type.replace('_', ' ')|title }}</div>
+          <span class="muted-sub mono">{{ w.phone }} · {{ w.direction }}</span>
+        </div>
+        <span class="badge badge-dot badge-{{ w.status }}">{{ w.status }}</span>
+      </div>
+      <div style="font-size:12.5px; color:{% if w.error_message %}var(--danger-text){% else %}var(--muted){% endif %};">
+        {{ w.error_message if w.error_message else (w.body or '')[:100] }}
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span class="muted-sub tnum" style="margin:0;">{{ w.created_at }}</span>
+        {% if w.direction == 'outbound' and w.status == 'failed' and not w.permanent_failure %}
+        <form method="POST" action="{{ url_for('staff.settings_whatsapp_retry', message_id=w.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-dark btn-sm">Retry</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% else %}
+    <div class="empty-cell">No WhatsApp messages match this filter.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

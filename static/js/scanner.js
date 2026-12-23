@@ -1,6 +1,7 @@
 (function () {
   const video = document.getElementById("qrVideo");
   const startBtn = document.getElementById("startCameraBtn");
+  const torchBtn = document.getElementById("torchBtn");
   const stopBtn = document.getElementById("stopCameraBtn");
   const manualForm = document.getElementById("manualScanForm");
   const tokenInput = document.getElementById("manualTokenInput");
@@ -9,7 +10,10 @@
   const csrfToken = window.GYMFLOW_CSRF || "";
 
   let stream = null;
+  let videoTrack = null;
+  let torchOn = false;
   let scanning = false;
+  let scanBusy = false;
   let lastScanned = "";
   let lastScanAt = 0;
   let scanTimer = null;
@@ -94,6 +98,10 @@
       const data = await resp.json();
       data._token = token;
       renderResult(data);
+      if (navigator.vibrate) {
+        if (data.result === "recorded") navigator.vibrate(70);
+        else if (data.result === "expired" || data.result === "pending_payment" || data.result === "invalid_qr") navigator.vibrate([80, 50, 80]);
+      }
     } catch (err) {
       renderResult({ result: "invalid_qr", message: "Network error validating QR token." });
     }
@@ -102,10 +110,15 @@
   async function handleDecodedValue(raw) {
     const cleaned = (raw || "").trim();
     const now = Date.now();
-    if (!cleaned || (cleaned === lastScanned && now - lastScanAt <= 4000)) return;
+    if (!cleaned || scanBusy || (cleaned === lastScanned && now - lastScanAt <= 4000)) return;
     lastScanned = cleaned;
     lastScanAt = now;
-    await submitToken(cleaned, "qr_camera");
+    scanBusy = true;
+    try {
+      await submitToken(cleaned, "qr_camera");
+    } finally {
+      scanBusy = false;
+    }
   }
 
   async function scanLoopNative(detector) {
@@ -145,7 +158,18 @@
       return;
     }
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } } });
+      videoTrack = stream.getVideoTracks()[0] || null;
+      torchOn = false;
+      if (torchBtn && videoTrack && typeof videoTrack.getCapabilities === "function") {
+        const caps = videoTrack.getCapabilities();
+        if (caps && caps.torch) {
+          torchBtn.style.display = "inline-flex";
+          torchBtn.textContent = "Torch Off";
+        } else {
+          torchBtn.style.display = "none";
+        }
+      }
       video.srcObject = stream;
       await video.play();
       scanning = true;
@@ -176,13 +200,31 @@
       stream.getTracks().forEach(t => t.stop());
       stream = null;
     }
+    videoTrack = null;
+    torchOn = false;
+    if (torchBtn) torchBtn.style.display = "none";
     if (video) video.srcObject = null;
     startBtn.style.display = "inline-flex";
     stopBtn.style.display = "none";
     cameraStatus.textContent = "Camera stopped.";
   }
 
+  async function toggleTorch() {
+    if (!videoTrack || !torchBtn) return;
+    try {
+      torchOn = !torchOn;
+      await videoTrack.applyConstraints({ advanced: [{ torch: torchOn }] });
+      torchBtn.textContent = torchOn ? "Torch On" : "Torch Off";
+      torchBtn.classList.toggle("btn-lime", torchOn);
+      torchBtn.classList.toggle("btn-outline", !torchOn);
+    } catch (_) {
+      torchOn = false;
+      torchBtn.style.display = "none";
+    }
+  }
+
   if (startBtn) startBtn.addEventListener("click", startCamera);
+  if (torchBtn) torchBtn.addEventListener("click", toggleTorch);
   if (stopBtn) stopBtn.addEventListener("click", stopCamera);
   if (manualForm) {
     manualForm.addEventListener("submit", (e) => {

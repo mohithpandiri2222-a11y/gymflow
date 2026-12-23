@@ -93,11 +93,24 @@ def dashboard():
     today_s = gym_today().isoformat()
     kpis = get_dashboard_kpis(gid)
     today_bookings = list_bookings(gid, date_str=today_s)[:10]
+    recent_bookings = list_bookings(gid)[:6]
+    recent_payments = list_payments(gid)[:6]
+    pending_members = list_members(gid, filter_status="pending_payment")[:6]
     today_attendance = list_attendance(gid, start_date=today_s, end_date=today_s, limit=10)
     expiring = list_members(gid, filter_status="expiring_soon")[:8]
     return render_template(
         "admin/dashboard.html",
-        **_ctx("dashboard", kpis=kpis, today_bookings=today_bookings, today_attendance=today_attendance, expiring=expiring, today=today_s),
+        **_ctx(
+            "dashboard",
+            kpis=kpis,
+            today_bookings=today_bookings,
+            recent_bookings=recent_bookings,
+            recent_payments=recent_payments,
+            pending_members=pending_members,
+            today_attendance=today_attendance,
+            expiring=expiring,
+            today=today_s,
+        ),
     )
 
 
@@ -656,6 +669,41 @@ def staff_toggle(user_id):
     res = toggle_staff_active(staff["gym_id"], user_id, actor=staff)
     flash("Staff account updated." if res["success"] else res["message"], "success" if res["success"] else "error")
     return redirect(url_for("staff.staff_page"))
+
+
+# ── WhatsApp Management (Owner) ──────────────────────────────
+
+@staff_bp.route("/whatsapp")
+@owner_required
+def whatsapp_page():
+    staff = current_staff()
+    gid = staff["gym_id"]
+    wa_health = get_whatsapp_health(gid)
+    msg_type = request.args.get("type", "").strip()
+    msg_status = request.args.get("status", "").strip()
+    all_msgs = list_whatsapp_messages(gid, 120)
+    filtered = [
+        m for m in all_msgs
+        if (not msg_type or m.get("message_type") == msg_type)
+        and (not msg_status or m.get("status") == msg_status)
+    ]
+    all_members = list_members(gid)
+    opt_in_count = sum(1 for m in all_members if m.get("whatsapp_opt_in"))
+    opt_out_count = len(all_members) - opt_in_count
+    msg_types = sorted({m.get("message_type", "") for m in all_msgs if m.get("message_type")})
+    return render_template(
+        "admin/whatsapp.html",
+        **_ctx(
+            "whatsapp",
+            wa_health=wa_health,
+            wa_messages=filtered[:60],
+            msg_types=msg_types,
+            filters={"type": msg_type, "status": msg_status},
+            opt_in_count=opt_in_count,
+            opt_out_count=opt_out_count,
+            button_interactions=get_recent_button_interactions(gid, 20),
+        ),
+    )
 
 
 # ── Settings, Integrations, Job History & Audit Logs (Owner) ─

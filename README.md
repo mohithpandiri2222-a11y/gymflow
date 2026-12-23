@@ -13,17 +13,23 @@ GymFlow is a deterministic, commercial gym management platform built with Python
 - **Role-Based Access Control:** Separate sessions for **Owner**, **Receptionist**, and optional **Member** portal accounts, with password hashing, login rate limiting, CSRF protection, and HTTP security headers.
 - **Member Management:** Sequential IDs (`GF-000001`), duplicate phone prevention, full member profile history, search by name/phone/ID, and status/inactivity filters.
 - **Configurable Membership Plans & Expiry:** Owner-managed plans and prices. Calendar-day status semantics: `>7 days` = ACTIVE, `1–7 days` = EXPIRING SOON, **`0` or negative days = EXPIRED**. Early renewals carry forward remaining days. Paid memberships never activate until payment is confirmed.
-- **Offline Reception Payments:** Cash / UPI / Other recording, transactional activation/renewal, idempotency protection against duplicate submissions, confirmed-revenue-only totals, and CSV export.
+- **Offline Reception Payments & Partial-Payment Validation:** Cash / UPI / Other recording with authoritative DB plan pricing (never trusts browser values). **No membership becomes ACTIVE until total confirmed payments reach 100% of plan price.** Partial payments accumulate on a single `pending_payment` row without resetting duration, idempotency blocks duplicate submissions, QR attendance rejects pending-payment memberships, revenue counts confirmed collections only, and CSV export is included.
 - **Multi-Category Bookings:** Gym Sessions, Personal Training (with trainer schedules & conflict checks), Group Fitness Classes (with capacity limits), and Trial Sessions — all toggleable. Phone-number booking requires no mandatory account. Configurable cancellation cutoff.
 - **Google Wallet & Backup QR Attendance:**
   - **Local QR Pass (working out of the box):** Opaque, non-PII `gf_...` tokens rendered as crisp SVG QR codes via `segno`. Accessible in the member portal and staff member profile.
   - **Production Google Wallet Pass (requires credentials):** Official `GenericClass` / `GenericObject` RS256 Save-to-Google-Wallet JWT link (`https://pay.google.com/gp/v/save/...`) when Google Cloud Issuer ID, service-account JSON, and optional `cryptography` package are configured.
-  - **Reception Scanner:** Browser camera (`BarcodeDetector`) plus manual/USB token entry. Server-side validation rejects expired members by default (owner-enabled override audited), blocks duplicate scans during cooldown, and supports instant QR token rotation.
+  - **Reception Scanner:** Browser camera (`BarcodeDetector` with bundled `jsQR` fallback for desktop Chrome), rear-camera preference, **torch toggle** (when device hardware supports it), haptic vibration feedback, plus manual/USB token entry and member-lookup fallback. Server-side validation rejects expired & pending-payment members by default (owner-enabled expired override audited), blocks duplicate scans during cooldown, and supports instant QR token rotation.
 - **Retention & Scheduled Reminders:** Actual attendance-based inactivity tracking (`3+`, `7+`, `14+` days; newly registered never-visited members tracked separately), configurable expiry reminders (`7,3,1,0` days), unique `dedupe_key` ledger preventing duplicates, automatic stop on check-in/renewal, and retry queue.
 - **Deterministic WhatsApp Integration (Twilio):** Outgoing payment/activation confirmations, expiry reminders (`7,3,1,0` days), attendance-based inactivity reminders (`3,7,14` days, never-visited excluded), booking confirmations/cancellations, TwiML incoming webhook (`/whatsapp-webhook`) with signature check & `MessageSid` dedupe, delivery status callbacks (`/whatsapp-status`), exponential-backoff retries, consent timestamps (`STOP`/`OPTIN`), and admin health/test-send panel.
-- **Running Tests:**
+- **Desktop + Mobile Responsive Experience (Athletic Precision):**
+  - Unified responsive Flask app (`#111827` Ink, `#F5F5F0` Paper, `#C7F36B` Lime) with optimized local studio photography (`static/images/`).
+  - **Staff / Owner mobile bottom nav:** `Home`, `Members`, `Scanner` (highlighted lime action), `Bookings`, and `More` slide-up bottom sheet.
+  - **Member mobile bottom nav:** `Home`, `Book`, `Bookings`, `Plan`, and `Profile`, plus payment history, outstanding balance breakdown, next booking card, and QR pass.
+  - Dense desktop tables switch cleanly to tappable mobile cards on phones (`<= 768px`) with safe-area padding, `>= 44px` tap targets, `16px` mobile inputs, appropriate `inputmode` keyboards, and `prefers-reduced-motion` support.
+- **Dedicated WhatsApp Management (`/admin/whatsapp`):** Live outbound/delivered/queued/failed KPIs, `STOP`/`OPTIN` counts, interactive Content Template status (`6/6`), filterable activity table/cards, retry controls, and owner-only RBAC. Technical diagnostics & audit logs live cleanly at `/admin/settings?view=diagnostics`.
+- **Running Tests (40 tests):**
   ```bash
-  python -m unittest tests/test_gymflow.py tests/test_whatsapp.py -v
+  python -m unittest tests/test_payment_validation.py tests/test_whatsapp_buttons.py tests/test_whatsapp.py tests/test_gymflow.py -v
   ```
 - **Owner Dashboard & Analytics:** 16 live DB-backed KPI cards, Chart.js analytics with date-range presets/custom dates, immutable audit logs, scheduled job history, and formula-safe CSV exports.
 
@@ -32,7 +38,7 @@ GymFlow is a deterministic, commercial gym management platform built with Python
 ## Technology Stack
 
 - **Backend:** Python 3.11+ (verified on Python `3.14.5`), Flask `3.0.3`
-- **Database:** SQLite (17 `gym_id`-scoped tables, `PRAGMA foreign_keys = ON`, SaaS-ready for future PostgreSQL migration)
+- **Database:** SQLite (18 `gym_id`-scoped tables incl. `whatsapp_bot_states`, `PRAGMA foreign_keys = ON`, SaaS-ready for future PostgreSQL migration)
 - **QR & Wallet:** `segno==1.6.6` (SVG QR), `PyJWT==2.13.0` (Google Wallet JWT; `cryptography>=42.0.0` optional for live RS256 signing)
 - **Messaging:** `twilio==9.3.2` (lazy-initialized WhatsApp integration)
 - **Scheduling:** `APScheduler==3.10.4`
@@ -125,8 +131,17 @@ Running `python app.py` (or `python db/connection.py`) automatically creates `gy
 ## Running Tests
 
 ```bash
-python -m unittest tests/test_gymflow.py -v
+python -m unittest tests/test_payment_validation.py tests/test_whatsapp_buttons.py tests/test_whatsapp.py tests/test_gymflow.py -v
 ```
+
+---
+
+## Mobile Testing & Known Limitations
+
+- **Mobile viewports:** Test `360×800`, `375×812`, `390×844`, `430×932`, `768×1024`, `1024×768`, and `1440×900` in browser Device Toolbar or on a real HTTPS phone browser (camera access requires HTTPS or `localhost`).
+- **Real-device camera & torch:** Torch/flashlight control (`#torchBtn`) renders automatically on rear cameras reporting `capabilities.torch === true`. Hardware verification on a physical Android/iOS browser should be performed after deploy.
+- **Google Wallet:** Local SVG QR fallback works immediately. Live Google Wallet issuance requires a Google Cloud Issuer ID, service-account JSON, and `cryptography>=42.0.0`.
+- **PythonAnywhere Free:** Outbound Twilio works automatically via `https_proxy` in `services/whatsapp_service.py`. Because PythonAnywhere Free disables Scheduled tasks for new accounts, use `POST /api/jobs/daily` with `X-Cron-Secret: <CRON_SECRET>` from a free external scheduler (e.g. `cron-job.org`) at `03:30 UTC` (`09:00 IST`).
 
 ---
 

@@ -9,28 +9,33 @@
 </div>
 
 <div class="card mb-16">
-  <h2 class="card-title">Register New Member</h2>
-  <form method="POST" action="{{ url_for('staff.create_member') }}" class="form-grid">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <div class="field"><label>Full Name *</label><input name="full_name" required placeholder="Rahul Kumar"></div>
-    <div class="field"><label>Phone Number *</label><input name="phone" required placeholder="+91 98765 43210"></div>
-    <div class="field"><label>Email (optional)</label><input type="email" name="email" placeholder="rahul@example.com"></div>
-    <div class="field"><label>Date of Birth (optional)</label><input type="date" name="dob"></div>
-    <div class="field"><label>Emergency Contact</label><input name="emergency_contact" placeholder="+91 ..."></div>
-    <div class="field"><label>Member Login Password (opt.)</label><input type="password" name="password" placeholder="Optional portal access"></div>
-    <div class="field" style="justify-content:flex-end;">
-      <label class="checkbox-row"><input type="checkbox" name="whatsapp_opt_in" checked> WhatsApp Opt-In</label>
-    </div>
-    <div class="field" style="justify-content:flex-end;">
-      <button type="submit" class="btn btn-lime">+ Add Member</button>
-    </div>
-  </form>
+  <div class="card-header" style="align-items:center;">
+    <h2 class="card-title">Register New Member</h2>
+    <button type="button" class="btn btn-lime btn-sm" id="toggleRegBtn">+ Register</button>
+  </div>
+  <div id="regMemberBox" style="display:block;">
+    <form method="POST" action="{{ url_for('staff.create_member') }}" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field"><label>Full Name *</label><input name="full_name" required placeholder="Rahul Kumar" autocomplete="name"></div>
+      <div class="field"><label>Phone Number *</label><input type="tel" inputmode="tel" name="phone" required placeholder="+91 98765 43210" autocomplete="tel"></div>
+      <div class="field"><label>Email (optional)</label><input type="email" inputmode="email" name="email" placeholder="rahul@example.com"></div>
+      <div class="field"><label>Date of Birth (optional)</label><input type="date" name="dob"></div>
+      <div class="field"><label>Emergency Contact</label><input type="tel" inputmode="tel" name="emergency_contact" placeholder="+91 ..."></div>
+      <div class="field"><label>Member Login Password (opt.)</label><input type="password" name="password" placeholder="Optional portal access"></div>
+      <div class="field" style="justify-content:flex-end;">
+        <label class="checkbox-row"><input type="checkbox" name="whatsapp_opt_in" checked> WhatsApp Opt-In</label>
+      </div>
+      <div class="field" style="justify-content:flex-end;">
+        <button type="submit" class="btn btn-lime">+ Add Member</button>
+      </div>
+    </form>
+  </div>
 </div>
 
 <form method="GET" action="{{ url_for('staff.members') }}" class="filter-bar">
   <div class="field" style="flex:1; min-width:240px;">
     <label>Search Name, Phone, or Member ID</label>
-    <input type="text" name="search" value="{{ search }}" placeholder="Search by name, +91 phone, or Member ID (e.g. GF-000001)...">
+    <input type="search" name="search" value="{{ search }}" placeholder="Search by name, +91 phone, or Member ID (e.g. GF-000001)...">
   </div>
   <div class="field" style="min-width:200px;">
     <label>Status Filter</label>
@@ -48,7 +53,8 @@
   <a href="{{ url_for('staff.members') }}" class="btn btn-outline">Reset</a>
 </form>
 
-<div class="table-wrap">
+<!-- Desktop High-Density Table -->
+<div class="desktop-table table-wrap">
   <table>
     <thead>
       <tr><th>Member ID</th><th>Name</th><th>Phone</th><th>Membership Plan</th><th>Expiry Date</th><th>Days Left</th><th>Status</th><th>Last Visit</th><th>Actions</th></tr>
@@ -93,5 +99,50 @@
     </tbody>
   </table>
 </div>
+
+<!-- Mobile Member Cards (No Horizontal Scroll) -->
+<div class="mobile-cards">
+  {% for m in members %}
+  <div class="m-card">
+    <div class="m-card-top">
+      <div>
+        <div class="m-card-title">{{ m.full_name }}</div>
+        <span class="muted-sub mono">{{ m.member_code }} · {{ m.phone }}</span>
+      </div>
+      <span class="badge badge-dot badge-{{ m.membership_status }}">{{ m.membership_label }}</span>
+    </div>
+    <div class="m-card-meta">
+      <div>Plan<strong>{{ m.plan_name or m.pending_plan_name or 'None' }}</strong></div>
+      <div>Expiry<strong>{{ m.expiry_date or '—' }}</strong></div>
+      <div>Balance Due<strong style="color:{% if m.pending_balance_due > 0 %}var(--danger-text){% else %}var(--success-text){% endif %};">{{ gym.currency_symbol }}{{ "%.0f"|format(m.pending_balance_due or 0) }}</strong></div>
+      <div>Last Visit<strong>{{ m.last_attendance_date or 'Never' }}</strong></div>
+    </div>
+    <div class="m-card-actions">
+      <a href="{{ url_for('staff.member_profile', member_id=m.id) }}" class="btn {% if m.pending_balance_due > 0 %}btn-lime{% else %}btn-outline{% endif %} btn-sm">
+        {{ 'Collect Payment' if m.pending_balance_due > 0 else 'Open Profile' }}
+      </a>
+    </div>
+  </div>
+  {% else %}
+  <div class="card empty-cell">No members match your search.</div>
+  {% endfor %}
+</div>
+
 <p class="page-subtitle mt-12">{{ members|length }} member(s) shown.</p>
+{% endblock %}
+{% block scripts %}
+<script>
+(function(){
+  const btn = document.getElementById('toggleRegBtn');
+  const box = document.getElementById('regMemberBox');
+  if (!btn || !box) return;
+  if (window.innerWidth <= 768) { box.style.display = 'none'; btn.textContent = '+ Register'; }
+  else { btn.style.display = 'none'; }
+  btn.addEventListener('click', () => {
+    const showing = box.style.display !== 'none';
+    box.style.display = showing ? 'none' : 'block';
+    btn.textContent = showing ? '+ Register' : 'Hide';
+  });
+})();
+</script>
 {% endblock %}

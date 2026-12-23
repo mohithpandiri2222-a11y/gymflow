@@ -67,7 +67,7 @@
   </div>
 </div>
 
-<!-- Horizontal Operational Strip (Stitch Style) -->
+<!-- Horizontal Operational Strip -->
 <div class="metric-strip">
   <div class="metric-strip-item">
     <span class="metric-strip-label">Total Members</span>
@@ -87,8 +87,8 @@
   </div>
 </div>
 
-<!-- Secondary Metrics Strip (All 16 KPIs Preserved) -->
-<div class="metric-strip metric-strip-5">
+<!-- Secondary Metrics Strip (Desktop — kept clean on phone) -->
+<div class="metric-strip metric-strip-5 dash-secondary-strip">
   <div class="metric-strip-item">
     <span class="metric-strip-label">Expired</span>
     <span class="metric-strip-value text-danger">{{ kpis.expired_members }}</span>
@@ -111,29 +111,87 @@
   </div>
 </div>
 
-<div class="grid-2 mb-20">
+<!-- Recent Payments & Outstanding Balances (Stitch Layout, 100% Real DB Data) -->
+<div class="grid-2 mb-16">
   <div class="card">
     <div class="card-header">
       <div>
-        <h2 class="card-title">Today's Bookings</h2>
+        <h2 class="card-title">Recent Payments</h2>
+        <p class="card-desc">Recorded at reception · Full payment activates membership</p>
+      </div>
+      <a href="{{ url_for('staff.payments') }}" class="btn btn-outline btn-sm">View Ledger</a>
+    </div>
+    <div class="table-wrap table-bare">
+      <table>
+        <thead><tr><th>ID</th><th>Member</th><th>Method</th><th>Amount</th><th>Date</th></tr></thead>
+        <tbody>
+        {% for p in recent_payments %}
+        <tr>
+          <td><span class="mono" style="color:var(--muted);">{{ p.payment_code }}</span></td>
+          <td><a href="{{ url_for('staff.member_profile', member_id=p.member_id) }}" class="row-link">{{ p.member_name }}</a><span class="muted-sub">{{ p.plan_name or '—' }}</span></td>
+          <td><strong>{{ p.payment_method|upper }}</strong></td>
+          <td class="tnum"><strong>{{ gym.currency_symbol }}{{ "%.0f"|format(p.amount) }}</strong></td>
+          <td class="tnum">{{ p.payment_date }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="empty-cell">No payments recorded yet.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Outstanding Balances</h2>
+        <p class="card-desc">Check-in blocked until balance reaches {{ gym.currency_symbol }}0</p>
+      </div>
+      <span class="badge badge-pending_payment">{{ kpis.pending_payments }} pending</span>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      {% for m in pending_members %}
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--surface-subtle);">
+        <div style="min-width:0;">
+          <a href="{{ url_for('staff.member_profile', member_id=m.id) }}" class="row-link">{{ m.full_name }}</a>
+          <span class="muted-sub tnum">Paid {{ gym.currency_symbol }}{{ "%.0f"|format(m.pending_amount_paid or 0) }} / {{ gym.currency_symbol }}{{ "%.0f"|format(m.pending_plan_price or 0) }} · {{ m.pending_plan_name }}</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+          <strong class="tnum" style="color:var(--warning-text); font-size:13px;">Due {{ gym.currency_symbol }}{{ "%.0f"|format(m.pending_balance_due) }}</strong>
+          <a href="{{ url_for('staff.member_profile', member_id=m.id) }}#recordPaymentCard" class="btn btn-lime btn-sm">Collect</a>
+        </div>
+      </div>
+      {% else %}
+      <div class="empty-cell" style="padding:20px;">All memberships are fully paid!</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- Bookings & Expiries -->
+<div class="grid-2 mb-16">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Recent &amp; Today's Bookings</h2>
         <p class="card-desc">Scheduled sessions for {{ today }}</p>
       </div>
-      <a href="{{ url_for('staff.bookings', date=today) }}" class="btn btn-outline btn-sm">View All</a>
+      <a href="{{ url_for('staff.bookings') }}" class="btn btn-outline btn-sm">View All</a>
     </div>
     <div class="table-wrap table-bare">
       <table>
         <thead><tr><th>Booking ID</th><th>Customer</th><th>Category</th><th>Time</th><th>Status</th></tr></thead>
         <tbody>
-        {% for b in today_bookings %}
+        {% for b in (today_bookings or recent_bookings) %}
         <tr>
           <td><span class="mono" style="color:var(--muted);">{{ b.booking_code }}</span></td>
-          <td><strong>{{ b.customer_name }}</strong><span class="muted-sub">{{ b.phone }}</span></td>
+          <td><strong>{{ b.customer_name }}</strong><span class="muted-sub">{{ b.booking_date }}</span></td>
           <td>{{ b.category_name }}</td>
           <td class="tnum">{{ b.start_time }}</td>
           <td><span class="badge badge-dot badge-{{ b.status }}">{{ b.status }}</span></td>
         </tr>
         {% else %}
-        <tr><td colspan="5" class="empty-cell">No bookings scheduled for today.</td></tr>
+        <tr><td colspan="5" class="empty-cell">No bookings found yet.</td></tr>
         {% endfor %}
         </tbody>
       </table>
